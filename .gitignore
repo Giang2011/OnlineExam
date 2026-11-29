@@ -28,3 +28,7 @@ frontend/web/playwright-report/
 frontend/web/blob-report/
 frontend/web/.playwright/
 frontend/web/coverage/
+
+# Scratch artifacts tạm khi test API bằng curl (response body, cookie jar)
+/ck*.txt
+/*.jar
