@@ -77,8 +77,17 @@ class PaperExamScanServiceTest {
     private PaperExam paperExam;
     private List<PaperExamQuestion> questions;
 
+    /**
+     * Thư mục lưu ảnh cho test. Bắt buộc phải trỏ ra ngoài thư mục {@code uploads/}
+     * thật — service được dựng bằng {@code new} nên {@code @Value} không được inject
+     * và field giữ default {@code "uploads"}, khiến test ghi rác vào dữ liệu thật.
+     */
+    private Path uploadRoot;
+
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException {
+        uploadRoot = Files.createTempDirectory("omr-scan-test");
+
         paperExam = PaperExam.builder()
                 .id(501)
                 .title("Đề OMR")
@@ -107,6 +116,10 @@ class PaperExamScanServiceTest {
                 omrLayoutService,
                 new com.gr1.exam.external.vision.config.VisionProperties(),
                 new ObjectMapper());
+
+        // Service dựng bằng `new` nên @Value không được inject: phải trỏ thư mục
+        // lưu ảnh ra thư mục tạm, không ghi vào uploads/ thật.
+        ReflectionTestUtils.setField(service, "uploadDir", uploadRoot.toString());
 
         when(paperExamRepository.findById(501)).thenReturn(Optional.of(paperExam));
         when(paperExamQuestionRepository.findByPaperExamIdOrderByOrderIndexAsc(501)).thenReturn(questions);
@@ -396,8 +409,6 @@ class PaperExamScanServiceTest {
 
     @Test
     void scan_shouldStoreAnnotatedImage_andReturnItsPath() throws IOException {
-        Path uploadRoot = Files.createTempDirectory("omr-annotated-test");
-        ReflectionTestUtils.setField(service, "uploadDir", uploadRoot.toString());
         // 1x1 pixel PNG hợp lệ.
         byte[] png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
@@ -435,9 +446,6 @@ class PaperExamScanServiceTest {
 
     @Test
     void scan_shouldIgnoreCorruptedAnnotatedImage() throws IOException {
-        Path uploadRoot = Files.createTempDirectory("omr-annotated-bad-test");
-        ReflectionTestUtils.setField(service, "uploadDir", uploadRoot.toString());
-
         stubResponses(VisionScanResponseDTO.builder()
                 .status(VisionScanStatus.SUCCESS)
                 .pageIndex(0)
@@ -454,8 +462,6 @@ class PaperExamScanServiceTest {
 
     @Test
     void scan_shouldOrderAnnotatedImagesByQrPageIndex_notUploadOrder() throws IOException {
-        Path uploadRoot = Files.createTempDirectory("omr-annotated-order-test");
-        ReflectionTestUtils.setField(service, "uploadDir", uploadRoot.toString());
         byte[] png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 
