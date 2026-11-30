@@ -89,6 +89,13 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- Excel import for question bank -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.4.1</version>
+		</dependency>
+
 		<!-- PDF export for paper exam -->
 		<dependency>
 			<groupId>com.openhtmltopdf</groupId>

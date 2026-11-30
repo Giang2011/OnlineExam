@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/lib/ui/button';
 import { Input } from '@/lib/ui/input';
 import { Label } from '@/lib/ui/label';
@@ -33,6 +33,7 @@ import { getApiErrorMessage } from '@/shared/lib/error-handler';
 import { useSubjects } from '@/features/subjects/hooks/useSubjects';
 import { useCreateQuestion, useDeleteQuestion, useQuestions, useUpdateQuestion } from '@/features/questions/hooks/useQuestions';
 import { ImagePicker } from '@/features/questions/components/ImagePicker';
+import { QuestionImportDialog } from '@/features/questions/components/QuestionImportDialog';
 import type { Question, QuestionRequest } from '@/features/questions/types';
 
 const PAGE_SIZE = 20;
@@ -44,6 +45,7 @@ export function QuestionListPage() {
   const [page, setPage] = useState(0);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [deletingQuestion, setDeletingQuestion] = useState<Question | null>(null);
 
@@ -138,15 +140,21 @@ export function QuestionListPage() {
         title="Ngân hàng câu hỏi"
         description="Câu hỏi thuộc chương của một môn học và dùng để sinh đề cho kỳ thi."
         actions={
-          <Button
-            onClick={() => {
-              setEditingQuestion(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Thêm câu hỏi
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Download className="size-4" aria-hidden="true" />
+              Nhập từ Excel
+            </Button>
+            <Button
+              onClick={() => {
+                setEditingQuestion(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Thêm câu hỏi
+            </Button>
+          </div>
         }
       />
 
@@ -211,6 +219,8 @@ export function QuestionListPage() {
         }}
         question={editingQuestion}
       />
+
+      <QuestionImportDialog open={importOpen} onOpenChange={setImportOpen} />
 
       <AlertDialog
         open={Boolean(deletingQuestion)}

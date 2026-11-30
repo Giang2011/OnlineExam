@@ -1,6 +1,7 @@
-import { api } from '@/shared/lib/api-client';
+import { api, apiDownload } from '@/shared/lib/api-client';
 import type { Page } from '@/shared/types/common';
 import type { Question, QuestionRequest } from '@/features/questions/types';
+import type { QuestionImportResult } from '@/features/questions/import-types';
 
 export interface QuestionListParams {
   page: number;
@@ -51,4 +52,13 @@ export const questionsApi = {
   },
 
   remove: (id: number) => api.delete<void>(`/questions/${id}`),
+
+  downloadImportTemplate: () =>
+    apiDownload('/questions/import-template'),
+
+  importQuestions: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post<QuestionImportResult>('/questions/import', form);
+  },
 };

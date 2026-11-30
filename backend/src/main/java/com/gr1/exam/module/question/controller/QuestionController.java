@@ -1,7 +1,10 @@
 package com.gr1.exam.module.question.controller;
 
+import com.gr1.exam.module.question.dto.QuestionImportResultDTO;
 import com.gr1.exam.module.question.dto.QuestionRequestDTO;
 import com.gr1.exam.module.question.dto.QuestionResponseDTO;
+import com.gr1.exam.module.question.service.QuestionImportService;
+import com.gr1.exam.module.question.service.QuestionImportTemplateService;
 import com.gr1.exam.module.question.service.QuestionService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +41,8 @@ import java.util.Set;
 public class QuestionController {
 
     private final QuestionService questionService;
+    private final QuestionImportService questionImportService;
+    private final QuestionImportTemplateService questionImportTemplateService;
     private final ObjectMapper objectMapper;
     private final Validator validator;
 
@@ -111,6 +117,24 @@ public class QuestionController {
     public ResponseEntity<Void> deleteQuestion(@PathVariable Integer id) {
         questionService.deleteQuestion(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /** GET /api/v1/questions/import-template — File Excel mẫu để giáo viên điền. */
+    @GetMapping("/import-template")
+    public ResponseEntity<byte[]> downloadImportTemplate() {
+        byte[] bytes = questionImportTemplateService.buildTemplate();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"question-import-template.xlsx\"")
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(bytes);
+    }
+
+    /** POST /api/v1/questions/import — Import câu hỏi từ file Excel (.xlsx). */
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<QuestionImportResultDTO> importQuestions(
+            @RequestPart("file") MultipartFile file) {
+        return ResponseEntity.ok(questionImportService.importQuestions(file));
     }
 
     // ==================== Helper ====================

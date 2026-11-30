@@ -843,6 +843,56 @@ Giống POST, nhưng có thêm cơ chế gỡ ảnh cũ bằng cờ trong JSON p
 
 ---
 
+### `GET /questions/import-template` — Tải file Excel mẫu
+
+| | |
+|---|---|
+| **Auth** | ✅ `ADMIN`, `TEACHER` |
+
+**Response** `200 OK`: file `.xlsx` gồm 3 sheet: `Câu hỏi`, `Đáp án`, `Hướng dẫn`.
+
+---
+
+### `POST /questions/import` — Nhập câu hỏi từ Excel
+
+| | |
+|---|---|
+| **Auth** | ✅ `ADMIN`, `TEACHER` |
+| **Content-Type** | `multipart/form-data` |
+
+**Multipart Parts**:
+
+| Part | Type | Required | Mô tả |
+|---|---|---|---|
+| `file` | File | ✅ | File Excel `.xlsx`, tối đa 40MB |
+
+**Cấu trúc file**:
+- Sheet `Câu hỏi`: `Mã | Môn học | Chương | Nội dung | Ảnh`
+- Sheet `Đáp án`: `Mã | Nội dung | Đúng/Sai | Ảnh`
+
+Mỗi dòng trong sheet `Đáp án` là một phương án; các dòng có cùng `Mã` được gom thành một câu theo thứ tự xuất hiện. Môn học/chương sẽ được tạo mới nếu chưa có. Ảnh được nhúng trực tiếp vào ô; mỗi ô chỉ nhận một ảnh. Tối đa 500 câu mỗi lần import.
+
+**Response** `200 OK`:
+```json
+{
+  "createdQuestionCount": 2,
+  "createdSubjectCount": 1,
+  "createdChapterCount": 1,
+  "errors": []
+}
+```
+
+**Errors**:
+| Status | Khi nào |
+|---|---|
+| `400` | File sai cấu trúc, thiếu sheet, dòng thiếu thông tin, thiếu đáp án đúng, mã trùng, mã không khớp giữa hai sheet. Body có thêm `errors[]` với `sheet`, `row`, `field`, `message`. |
+| `413` | File vượt quá 40MB. |
+
+> [!IMPORTANT]
+> Import là **atomic**: nếu có bất kỳ dòng lỗi nào thì **không câu nào được lưu**.
+
+---
+
 ## 6. Uploads — File ảnh
 
 ### `GET /uploads/{filename}` — Truy cập ảnh

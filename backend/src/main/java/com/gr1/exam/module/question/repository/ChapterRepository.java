@@ -10,4 +10,7 @@ import java.util.List;
 public interface ChapterRepository extends JpaRepository<Chapter, Integer> {
     List<Chapter> findBySubjectIdOrderByIdAsc(Integer subjectId);
     long countBySubjectId(Integer subjectId);
+
+    java.util.Optional<Chapter> findFirstByDeletedFalseAndSubjectIdAndNameIgnoreCase(
+            Integer subjectId, String name);
 }

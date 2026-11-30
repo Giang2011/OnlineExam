@@ -6,4 +6,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SubjectRepository extends JpaRepository<Subject, Integer> {
+
+    java.util.List<Subject> findAllByDeletedFalse();
+
+    java.util.Optional<Subject> findFirstByDeletedFalseAndNameIgnoreCase(String name);
 }

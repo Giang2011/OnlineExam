@@ -124,8 +124,9 @@ E2E dùng backend thật ở `:8080`, tự chuẩn bị dữ liệu (học sinh 
 - Form tạo/sửa **multipart**: part `data` = chuỗi JSON, `questionImage`, `answerImages[]`.
 - Cờ `questionImageRemoved` / `answers[].imageRemoved`.
 - Preview ảnh qua `resolveUploadUrl`; xoá mềm có confirm.
+- Nhập câu hỏi từ Excel: tải file mẫu, upload `.xlsx`, xem bảng lỗi theo dòng khi có lỗi (backend trả `400` + `errors[]`, atomic).
 
-**Nghiệm thu**: tạo câu hỏi có ảnh câu + ảnh đáp án hiển thị đúng URL; sửa ảnh giữ/xoá đúng; filter + phân trang đúng.
+**Nghiệm thu**: tạo câu hỏi có ảnh câu + ảnh đáp án hiển thị đúng URL; sửa ảnh giữ/xoá đúng; filter + phân trang đúng; import file mẫu điền sẵn tạo được câu; import file có lỗi thì không lưu câu nào và hiển thị đúng số dòng lỗi.
 
 ---
 

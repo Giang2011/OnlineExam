@@ -74,3 +74,15 @@ export function useDeleteQuestion() {
     onError: (error) => showApiError(error, 'Không xoá được câu hỏi.'),
   });
 }
+
+export function useImportQuestions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => questionsApi.importQuestions(file),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.questions.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.subjects.all });
+      toast.success(`Đã nhập ${result.createdQuestionCount} câu hỏi.`);
+    },
+  });
+}

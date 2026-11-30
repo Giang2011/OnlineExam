@@ -7,6 +7,8 @@ import com.gr1.exam.module.question.dto.QuestionRequestDTO;
 import com.gr1.exam.module.question.dto.QuestionResponseDTO;
 import com.gr1.exam.module.question.dto.SubjectRequestDTO;
 import com.gr1.exam.module.question.dto.SubjectResponseDTO;
+import com.gr1.exam.module.question.service.QuestionImportService;
+import com.gr1.exam.module.question.service.QuestionImportTemplateService;
 import com.gr1.exam.module.question.service.QuestionService;
 import com.gr1.exam.module.question.service.SubjectService;
 import org.junit.jupiter.api.Test;
@@ -48,6 +50,12 @@ class QuestionModuleWebMvcTest {
 
     @MockBean
     private QuestionService questionService;
+
+    @MockBean
+    private QuestionImportService questionImportService;
+
+    @MockBean
+    private QuestionImportTemplateService questionImportTemplateService;
 
     @Test
     void createSubject_shouldReturn201() throws Exception {
