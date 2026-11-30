@@ -38,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -48,7 +49,8 @@ public class QuestionImportService {
     private static final String SHEET_ANSWERS = "Đáp án";
     private static final int MAX_QUESTIONS = 500;
     private static final int HEADER_ROW = 1;
-    private static final int DATA_START_ROW = 2;
+    /** POI index 0 = hàng tiêu đề, dữ liệu bắt đầu từ index 1 (Excel dòng 2). */
+    private static final int DATA_START_ROW = 1;
 
     private final QuestionRepository questionRepository;
     private final SubjectRepository subjectRepository;
@@ -99,8 +101,8 @@ public class QuestionImportService {
         }
 
         DataFormatter formatter = new DataFormatter(Locale.ROOT);
-        Map<String, Map<Integer, byte[]>> questionImagesByCode = readImages(questionSheet, 0, errors);
-        Map<String, Map<Integer, byte[]>> answerImagesByCode = readImages(answerSheet, 2, errors);
+        Map<Integer, byte[]> questionImages = readImages(questionSheet, errors);
+        Map<Integer, byte[]> answerImages = readImages(answerSheet, errors);
 
         Map<String, QuestionImportRowDTO> rowsByCode = new LinkedHashMap<>();
         int lastQuestionRow = questionSheet.getLastRowNum();
@@ -119,8 +121,7 @@ public class QuestionImportService {
             String chapterName = cellText(row.getCell(2), formatter);
             String content = cellText(row.getCell(3), formatter);
 
-            Map<Integer, byte[]> images = questionImagesByCode.getOrDefault(code, Map.of());
-            byte[] imageBytes = images.get(0);
+            byte[] imageBytes = questionImages.get(r);
             QuestionImportRowDTO item = QuestionImportRowDTO.builder()
                     .row(r + 1)
                     .code(code)
@@ -132,7 +133,9 @@ public class QuestionImportService {
                     .answers(new ArrayList<>())
                     .build();
 
-            if (rowsByCode.putIfAbsent(normalize(code), item) != null) {
+            QuestionImportRowDTO existing = rowsByCode.put(normalize(code), item);
+            if (existing != null) {
+                rowsByCode.put(normalize(code), existing);
                 errors.add(error(SHEET_QUESTIONS, r + 1, "Mã", "Mã câu hỏi bị trùng: " + code));
             }
         }
@@ -145,8 +148,7 @@ public class QuestionImportService {
             String code = cellText(row.getCell(0), formatter);
             String content = cellText(row.getCell(1), formatter);
             String correctText = cellText(row.getCell(2), formatter);
-            Map<Integer, byte[]> images = answerImagesByCode.getOrDefault(code, Map.of());
-            byte[] imageBytes = images.get(0);
+            byte[] imageBytes = answerImages.get(r);
 
             QuestionImportRowDTO.AnswerImportRowDTO answer = QuestionImportRowDTO.AnswerImportRowDTO.builder()
                     .row(r + 1)
@@ -206,8 +208,8 @@ public class QuestionImportService {
     }
 
     private QuestionImportResultDTO saveRows(List<QuestionImportRowDTO> rows) {
-        int createdSubjects = 0;
-        int createdChapters = 0;
+        int[] createdSubjects = {0};
+        int[] createdChapters = {0};
         Map<String, Subject> subjects = new HashMap<>();
         Map<String, Chapter> chapters = new HashMap<>();
 
@@ -215,11 +217,15 @@ public class QuestionImportService {
             String subjectKey = normalize(row.getSubjectName());
             Subject subject = subjects.get(subjectKey);
             if (subject == null) {
-                subject = subjectRepository.findFirstByDeletedFalseAndNameIgnoreCase(row.getSubjectName().trim())
-                        .orElseGet(() -> {
-                            Subject created = Subject.builder().name(row.getSubjectName().trim()).build();
-                            return subjectRepository.save(created);
-                        });
+                Optional<Subject> existing = subjectRepository
+                        .findFirstByDeletedFalseAndNameIgnoreCase(row.getSubjectName().trim());
+                if (existing.isPresent()) {
+                    subject = existing.get();
+                } else {
+                    subject = subjectRepository.save(
+                            Subject.builder().name(row.getSubjectName().trim()).build());
+                    createdSubjects[0]++;
+                }
                 subjects.put(subjectKey, subject);
             }
 
@@ -227,15 +233,18 @@ public class QuestionImportService {
             Chapter chapter = chapters.get(chapterKey);
             if (chapter == null) {
                 final Subject targetSubject = subject;
-                chapter = chapterRepository.findFirstByDeletedFalseAndSubjectIdAndNameIgnoreCase(
-                                subject.getId(), row.getChapterName().trim())
-                        .orElseGet(() -> {
-                            Chapter created = Chapter.builder()
-                                    .subject(targetSubject)
-                                    .name(row.getChapterName().trim())
-                                    .build();
-                            return chapterRepository.save(created);
-                        });
+                Optional<Chapter> existing = chapterRepository
+                        .findFirstByDeletedFalseAndSubjectIdAndNameIgnoreCase(
+                                subject.getId(), row.getChapterName().trim());
+                if (existing.isPresent()) {
+                    chapter = existing.get();
+                } else {
+                    chapter = chapterRepository.save(Chapter.builder()
+                            .subject(targetSubject)
+                            .name(row.getChapterName().trim())
+                            .build());
+                    createdChapters[0]++;
+                }
                 chapters.put(chapterKey, chapter);
             }
 
@@ -261,8 +270,8 @@ public class QuestionImportService {
 
         return QuestionImportResultDTO.builder()
                 .createdQuestionCount(rows.size())
-                .createdSubjectCount(createdSubjects)
-                .createdChapterCount(createdChapters)
+                .createdSubjectCount(createdSubjects[0])
+                .createdChapterCount(createdChapters[0])
                 .errors(List.of())
                 .build();
     }
@@ -281,33 +290,30 @@ public class QuestionImportService {
         }
     }
 
-    private Map<String, Map<Integer, byte[]>> readImages(
-            Sheet sheet, int codeColumn, List<QuestionImportErrorDTO> errors) {
-        Map<String, Map<Integer, byte[]>> result = new HashMap<>();
+    /**
+     * Ảnh nhúng trong sheet, gom theo chỉ số hàng (POI index).
+     *
+     * <p>Mỗi hàng chỉ có một ô ảnh nên khoá theo hàng là đủ — không cần phân biệt
+     * cột ảnh của sheet nào.
+     */
+    private Map<Integer, byte[]> readImages(Sheet sheet, List<QuestionImportErrorDTO> errors) {
+        Map<Integer, byte[]> result = new HashMap<>();
         if (!(sheet instanceof org.apache.poi.xssf.usermodel.XSSFSheet xssfSheet)) return result;
         XSSFDrawing drawing = xssfSheet.getDrawingPatriarch();
         if (drawing == null) return result;
 
-        DataFormatter formatter = new DataFormatter(Locale.ROOT);
         for (XSSFShape shape : drawing.getShapes()) {
             if (!(shape instanceof XSSFPicture picture)) continue;
             XSSFClientAnchor anchor = picture.getClientAnchor();
             if (anchor == null) continue;
 
-            int column = anchor.getCol1();
-            int rowIndex = anchor.getRow1() + 1;
-            Row row = sheet.getRow(anchor.getRow1());
-            if (row == null) continue;
-            String code = cellText(row.getCell(codeColumn), formatter);
-            if (code.isBlank()) continue;
-
-            Map<Integer, byte[]> perCode = result.computeIfAbsent(normalize(code), key -> new HashMap<>());
-            if (perCode.containsKey(column)) {
-                errors.add(error(sheet.getSheetName(), rowIndex, "Ảnh",
+            int rowIndex = anchor.getRow1();
+            if (result.containsKey(rowIndex)) {
+                errors.add(error(sheet.getSheetName(), rowIndex + 1, "Ảnh",
                         "Mỗi ô chỉ được chứa một ảnh; ảnh thứ hai đã bị bỏ qua."));
                 continue;
             }
-            perCode.put(column, picture.getPictureData().getData());
+            result.put(rowIndex, picture.getPictureData().getData());
         }
         return result;
     }

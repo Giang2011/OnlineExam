@@ -32,3 +32,7 @@ frontend/web/coverage/
 # Scratch artifacts tạm khi test API bằng curl (response body, cookie jar)
 /ck*.txt
 /*.jar
+
+# File Excel mẫu sinh tự động để test import câu hỏi (không commit)
+/sample-import-cau-hoi.xlsx
+/backend/cp.txt
