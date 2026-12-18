@@ -25,6 +25,20 @@ public class PaperExamResponseDTO {
     /** Số lựa chọn tối đa mỗi câu của đề (A..E). */
     private Integer omrChoicesPerQ;
 
+    /** Số cột câu hỏi trên một trang phiếu OMR. */
+    private Integer omrColumns;
+
+    /** Số hàng câu hỏi trong mỗi cột. */
+    private Integer omrRowsPerColumn;
+
+    /**
+     * Layout OMR gốc (JSON) đã lưu với đề.
+     *
+     * <p>Client cần đủ toạ độ để dựng lại đúng phiếu (ví dụ script e2e tô ô đúng
+     * vị trí) thay vì lặp lại công thức tính layout.
+     */
+    private String omrLayout;
+
     /** Số trang phiếu OMR cần thiết cho đề này. */
     private Integer omrPageCount;
 

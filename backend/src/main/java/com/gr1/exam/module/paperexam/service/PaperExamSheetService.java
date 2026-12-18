@@ -46,6 +46,7 @@ public class PaperExamSheetService {
 
         int numQuestions = paperExam.getTotalQuestions() == null ? 0 : paperExam.getTotalQuestions();
         int choicesPerQ = omrLayoutService.resolveChoicesPerQ(paperExam);
+        omrLayoutService.validateLayoutFitsChoices(paperExam, choicesPerQ);
         int questionsPerPage = omrLayoutService.resolveQuestionsPerPage(paperExam);
         String layoutJson = omrLayoutService.resolveLayoutJson(paperExam);
 

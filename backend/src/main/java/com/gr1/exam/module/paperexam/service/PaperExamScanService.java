@@ -83,6 +83,7 @@ public class PaperExamScanService {
         validateScanInput(images, actualQuestionCount);
 
         int choicesPerQ = omrLayoutService.resolveChoicesPerQ(paperExam);
+        omrLayoutService.validateLayoutFitsChoices(paperExam, choicesPerQ);
         int questionsPerPage = omrLayoutService.resolveQuestionsPerPage(paperExam);
         int expectedPageCount = omrLayoutService.resolvePageCount(actualQuestionCount, questionsPerPage);
         String layoutJson = omrLayoutService.resolveLayoutJson(paperExam);

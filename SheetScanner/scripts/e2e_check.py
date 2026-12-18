@@ -27,18 +27,29 @@ from omr.config import Layout  # noqa: E402
 from omr.geometry import bubble_center_on_page  # noqa: E402
 from omr.sheet_generator import generate_sheets  # noqa: E402
 
-# Layout chuẩn — phải khớp với app.vision.omrLayout trong backend.
-LAYOUT = Layout()
-# 16 câu > 14 câu/trang => đề sinh ra 2 trang phiếu (kiểm tra ghép multi-page).
-NUM_QUESTIONS = 16
+# Số câu của đề E2E. Với 4 lựa chọn, layout chuẩn chứa 24 câu/trang nên 30 câu
+# vẫn sinh ra 2 trang phiếu (kiểm tra ghép multi-page).
+NUM_QUESTIONS = 30
 CHOICES_PER_Q = 4
 STUDENT_ID = "E2E001"
 
-# Câu có nhiều đáp án đúng (0-based trong DB): câu thứ 3 (orderIndex 3)
-MULTI_CORRECT_QUESTION = 3
+
+def exam_layout(exam) -> Layout:
+    """Layout thật của đề: dựng lại từ `omrLayout` để lưới nhiều cột khớp từng pixel."""
+    raw = exam.get("omrLayout")
+    fields = Layout.__dataclass_fields__
+    if raw:
+        try:
+            return Layout(**{k: v for k, v in json.loads(raw).items() if k in fields})
+        except (json.JSONDecodeError, TypeError):
+            pass
+    return Layout(
+        columns=exam.get("omrColumns") or 1,
+        rows_per_column=exam.get("omrRowsPerColumn") or 0,
+    )
 
 
-def build_exam_config(num_questions: int, questions_per_page: int):
+def build_exam_config(num_questions: int, questions_per_page: int, layout: Layout):
     """Config chỉ dùng để sinh ảnh phiếu (không cần answer key)."""
     from omr.config import ExamConfig
 
@@ -48,7 +59,7 @@ def build_exam_config(num_questions: int, questions_per_page: int):
         choices_per_q=CHOICES_PER_Q,
         answer_key=[],
         questions_per_page=questions_per_page,
-        layout=LAYOUT,
+        layout=layout,
     )
 
 
@@ -223,7 +234,7 @@ def main(argv=None):
         marked[index] = [ord(letter) - 65 for letter in letters]
     print(f"   Kế hoạch tô: {marked} (câu {blank_index} để trống)")
 
-    cfg = build_exam_config(NUM_QUESTIONS, questions_per_page)
+    cfg = build_exam_config(NUM_QUESTIONS, questions_per_page, exam_layout(exam))
     pages = generate_sheets(cfg, student_id=STUDENT_ID)
     print(f"   Sinh {len(pages)} trang phiếu")
 

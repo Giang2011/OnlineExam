@@ -14,6 +14,9 @@ export interface PaperExam {
   totalQuestions: number;
   omrQuestionsPerPage: number;
   omrChoicesPerQ: number;
+  omrColumns: number | null;
+  omrRowsPerColumn: number | null;
+  omrLayout: string | null;
   omrPageCount: number;
   showAnswers: boolean;
   status: string;

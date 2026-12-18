@@ -105,6 +105,14 @@ export function PaperExamDetailPage() {
         <Stat label="Số câu / trang phiếu" value={paperExam.omrQuestionsPerPage} />
         <Stat label="Số trang phiếu" value={paperExam.omrPageCount} />
         <Stat label="Lựa chọn tối đa mỗi câu" value={paperExam.omrChoicesPerQ} />
+        <Stat
+          label="Bố cục phiếu"
+          value={
+            paperExam.omrColumns
+              ? `${paperExam.omrColumns} cột × ${paperExam.omrRowsPerColumn} hàng`
+              : 'Một cột'
+          }
+        />
         <Stat label="Người tạo" value={paperExam.createdByName} />
       </dl>
 

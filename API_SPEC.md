@@ -1708,8 +1708,11 @@ Dùng để **khôi phục phiên thi sau khi đóng trình duyệt**. FE gọi 
   "subjectName": "Toán cao cấp",
   "durationMinutes": 45,
   "totalQuestions": 10,
-  "omrQuestionsPerPage": 10,
+  "omrQuestionsPerPage": 24,
   "omrChoicesPerQ": 4,
+  "omrColumns": 2,
+  "omrRowsPerColumn": 12,
+  "omrLayout": "{\"bubble_radius\":16,...,\"columns\":2,\"rows_per_column\":12,\"column_spacing\":284,\"questions_per_page\":24,\"choices_per_q\":4}",
   "omrPageCount": 1,
   "showAnswers": true,
   "status": "DRAFT",
@@ -1725,8 +1728,10 @@ Dùng để **khôi phục phiên thi sau khi đóng trình duyệt**. FE gọi 
 ```
 
 **Response field notes (OMR)**:
-- `omrQuestionsPerPage` — số câu trên mỗi trang phiếu OMR (mặc định `min(totalQuestions, 14)`, đọc từ `PaperExam.omrLayout`).
+- `omrQuestionsPerPage` — số câu trên mỗi trang phiếu OMR. Được suy ra từ số lựa chọn của đề và layout (`min(totalQuestions, columns * rowsPerColumn)`), lưu trong `PaperExam.omrLayout`; không còn hằng số 14.
 - `omrChoicesPerQ` — số lựa chọn tối đa mỗi câu (A..E), lấy theo câu có nhiều đáp án nhất.
+- `omrColumns` / `omrRowsPerColumn` — lưới câu hỏi trên một trang phiếu (cột × hàng).
+- `omrLayout` — layout OMR gốc dạng JSON; client dựng lại phiếu/ toạ độ ô từ đây thay vì lặp công thức.
 - `omrPageCount` — số trang phiếu cần thiết để chứa hết câu hỏi của đề (`ceil(totalQuestions / omrQuestionsPerPage)`, tối thiểu 1).
 - `status` — hiện luôn là `"DRAFT"` (backend chưa hỗ trợ các trạng thái khác).
 
@@ -1761,6 +1766,9 @@ Dùng để **khôi phục phiên thi sau khi đóng trình duyệt**. FE gọi 
     "totalQuestions": 10,
     "omrQuestionsPerPage": 10,
     "omrChoicesPerQ": 4,
+    "omrColumns": 2,
+    "omrRowsPerColumn": 5,
+    "omrLayout": "{\"bubble_radius\":16,\"choice_spacing\":64,\"row_spacing\":56,\"margin_top\":330,\"margin_left\":170,\"page_width\":850,\"page_height\":1100,\"marker_size\":80,\"marker_margin\":30,\"columns\":2,\"rows_per_column\":5,\"column_spacing\":284,\"questions_per_page\":10,\"choices_per_q\":4}",
     "omrPageCount": 1,
     "showAnswers": true,
     "status": "DRAFT",
@@ -2023,7 +2031,9 @@ trang phiếu đã khoanh và trả về PNG base64; backend lưu vào `uploads/
 - `Content-Type`: `application/pdf`
 - `Content-Disposition`: `attachment; filename="<slug>-<id>-omr.pdf"`
 
-> Phiếu được vẽ bởi SheetScanner (ArUco marker + QR), Java gom các trang PNG thành PDF. Mỗi trang chứa `questionsPerPage` câu, có QR chứa `exam_id`, `student_id` và `page_index`.
+> Phiếu được vẽ bởi SheetScanner (ArUco marker + QR), Java gom các trang PNG thành PDF. Mỗi trang chứa `omrQuestionsPerPage` câu (suy ra từ số lựa chọn và layout, không cố định), có QR chứa `exam_id`, `student_id` và `page_index`.
+>
+> Layout được chia thành `omrColumns` cột × `omrRowsPerColumn` hàng: đề càng ít lựa chọn mỗi câu thì càng nhiều cột vừa trang. Toàn bộ layout (kể cả `questions_per_page`) được lưu trong `PaperExam.omrLayout` và trả về ở field `omrLayout` của response đề, để việc in phiếu và chấm dùng chung một lưới.
 
 ---
 

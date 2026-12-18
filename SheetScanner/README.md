@@ -194,6 +194,22 @@ ambiguity_margin: 0.12        # flag AMBIGUOUS if top-2 bubbles are this close
 layout: { ... }               # bubble/marker geometry (px)
 ```
 
+### Multi-column grid
+
+Khi còn nửa trang ngang trống, các hàng được gói sang cột tiếp theo. Ba field của
+`layout` điều khiển việc này (backend Java quyết định giá trị và ghi vào
+`PaperExam.omrLayout`, Python chỉ đọc):
+
+| field | default | ý nghĩa |
+|---|---|---|
+| `columns` | `1` | số cột câu hỏi trên một trang |
+| `rows_per_column` | `0` | số hàng mỗi cột; `0` = suy từ `questions_per_page / columns` |
+| `column_spacing` | `0` | khoảng cách ngang giữa hai cột; `0` = suy từ `choices_per_q` |
+
+`columns=1` cho ra đúng phiếu một cột như trước, nên đề đã in vẫn chấm được y nguyên.
+`_build_config` từ chối request nếu `questionsPerPage` vượt sức chứa
+`columns * rows_per_column` đã chỉ định.
+
 Both notations are accepted for `answer_key`:
 
 - `answer_key: [B, E, A, D, B]` — legacy: mỗi phần tử là 1 đáp án đúng
@@ -210,7 +226,7 @@ Câu có nhiều đáp án đúng mà thí sinh tô đúng cả các ô đúng �
 omr/
   config.py            exam config loading + validation (answer key as sets)
   geometry.py          single source of truth for bubble & marker coordinates
-  sheet_generator.py   printable sheet: ArUco markers + QR + bubble grid (multi-page)
+  sheet_generator.py   printable sheet: ArUco markers + QR + bubble grid (multi-page, multi-column)
   detector.py          ArUco warp (contour fallback); reuses notebook transforms
   identity.py          QR decode: student id + exam id + page index
   grader.py            fill-ratio scoring + blank/multi-marked/ambiguous + annotation

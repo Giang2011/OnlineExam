@@ -42,6 +42,11 @@ class Layout:
     page_height: int = 1100
     marker_size: int = 80
     marker_margin: int = 30
+    # Multi-column grid. `columns=1` keeps the legacy single-column layout that
+    # sheets printed before this field existed still grade identically.
+    columns: int = 1
+    rows_per_column: int = 0   # 0 => derive from questions_per_page / columns
+    column_spacing: int = 0    # 0 => derive from choices_per_q
 
 
 @dataclass

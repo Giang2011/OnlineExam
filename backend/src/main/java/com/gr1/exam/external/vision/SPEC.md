@@ -49,8 +49,8 @@ JSON body:
 - `studentId` — mã thí sinh nhúng vào QR
 - `numQuestions` — tổng số câu của đề
 - `choicesPerQ` — số lựa chọn mỗi câu
-- `questionsPerPage` — số câu mỗi trang
-- `layout` — JSON layout OMR
+- `questionsPerPage` — số câu mỗi trang, suy ra từ số lựa chọn và layout (không còn hằng số 14)
+- `layout` — JSON layout OMR (chứa `columns`, `rows_per_column`, `column_spacing`, `questions_per_page`)
 
 ### 4.3. Ràng buộc ảnh đầu vào
 - Mỗi lần gọi `/scan` nhận **đúng 1 ảnh = 1 trang phiếu**.

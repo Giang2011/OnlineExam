@@ -67,9 +67,6 @@ public class PaperExamService {
     private final VisionProperties visionProperties;
     private final PaperExamOmrLayoutService omrLayoutService;
 
-    /** Số câu tối đa trên mỗi trang phiếu OMR với layout chuẩn. */
-    private static final int DEFAULT_QUESTIONS_PER_PAGE = 14;
-
     @Value("${app.base-url:http://localhost:8080}")
     private String appBaseUrl;
 
@@ -113,23 +110,19 @@ public class PaperExamService {
         paperExam.setQuestions(snapshotQuestions);
 
         // Ghi lại layout OMR của đề để lúc sinh phiếu và lúc chấm dùng chung một layout.
-        paperExam.setOmrLayout(buildOmrLayoutJson(request.getTotalQuestions()));
+        // Số câu/trang được suy ra từ số lựa chọn thực tế của đề, không phải hằng số.
+        paperExam.setOmrLayout(omrLayoutService.buildLayoutJson(maxChoicesOf(snapshotQuestions), request.getTotalQuestions()));
         paperExam = paperExamRepository.save(paperExam);
 
         return toResponseDTO(paperExam);
     }
 
-    /**
-     * Layout OMR mặc định khi tạo đề: số câu mỗi trang được tính từ tổng số câu
-     * (mỗi trang chứa tối đa 14 câu với layout chuẩn).
-     */
-    private String buildOmrLayoutJson(int totalQuestions) {
-        int questionsPerPage = Math.max(1, Math.min(totalQuestions, DEFAULT_QUESTIONS_PER_PAGE));
-        String layout = visionProperties.getOmrLayout();
-        if (layout == null || layout.isBlank()) {
-            return "{\"questions_per_page\":" + questionsPerPage + "}";
-        }
-        return layout.substring(0, layout.length() - 1) + ",\"questions_per_page\":" + questionsPerPage + "}";
+    /** Số lựa chọn lớn nhất của đề, lấy từ snapshot đáp án vừa tạo (không query lại DB). */
+    private int maxChoicesOf(List<PaperExamQuestion> snapshotQuestions) {
+        return snapshotQuestions.stream()
+                .mapToInt(q -> q.getQuestion().getAnswers().size())
+                .max()
+                .orElse(visionProperties.getDefaultChoicesPerQ());
     }
 
     private void validateChapterConfigs(PaperExamRequestDTO request, Integer subjectId) {
@@ -520,6 +513,9 @@ public class PaperExamService {
                 .totalQuestions(paperExam.getTotalQuestions())
                 .omrQuestionsPerPage(questionsPerPage)
                 .omrChoicesPerQ(choicesPerQ)
+                .omrColumns(omrLayoutService.readLayoutInt(paperExam, "columns"))
+                .omrRowsPerColumn(omrLayoutService.readLayoutInt(paperExam, "rows_per_column"))
+                .omrLayout(paperExam.getOmrLayout())
                 .omrPageCount(omrLayoutService.resolvePageCount(totalQuestions, questionsPerPage))
                 .showAnswers(paperExam.getShowAnswers())
                 .status(paperExam.getStatus().name())

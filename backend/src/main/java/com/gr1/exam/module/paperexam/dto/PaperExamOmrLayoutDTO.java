@@ -31,6 +31,15 @@ public class PaperExamOmrLayoutDTO {
     /** Số câu trên mỗi trang phiếu. */
     private Integer questionsPerPage;
 
+    /** Số cột câu hỏi trên trang. */
+    private Integer columns;
+
+    /** Số hàng trong mỗi cột. */
+    private Integer rowsPerColumn;
+
+    /** Khoảng cách ngang giữa hai cột (px). */
+    private Integer columnSpacing;
+
     /** Số lựa chọn tối đa trên mỗi câu (A..E là 5). */
     private Integer choicesPerQ;
 
@@ -49,6 +58,10 @@ public class PaperExamOmrLayoutDTO {
         appendIfPresent(sb, "page_height", pageHeight);
         appendIfPresent(sb, "marker_size", markerSize);
         appendIfPresent(sb, "marker_margin", markerMargin);
+        appendIfPresent(sb, "columns", columns);
+        appendIfPresent(sb, "rows_per_column", rowsPerColumn);
+        appendIfPresent(sb, "column_spacing", columnSpacing);
+        appendIfPresent(sb, "questions_per_page", questionsPerPage);
         sb.append("}");
         return sb.toString();
     }

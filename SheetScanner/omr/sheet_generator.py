@@ -30,7 +30,14 @@ import numpy as np
 import qrcode
 
 from .config import ExamConfig
-from .geometry import MARKER_IDS, bubble_center_on_page, marker_centers
+from .geometry import (
+    MARKER_IDS,
+    bubble_center_on_page,
+    column_spacing,
+    columns_used,
+    header_baselines,
+    marker_centers,
+)
 
 ARUCO_DICT = cv2.aruco.DICT_4X4_50
 _FONT = cv2.FONT_HERSHEY_SIMPLEX
@@ -84,35 +91,68 @@ def generate_page(
     page[qy: qy + qr_size, qx: qx + qr_size] = qr
 
     # --- header text (below the QR / markers) ---
-    cv2.putText(page, "OMR ANSWER SHEET", (lay.margin_left, 185), _FONT, 1.0, (0, 0, 0), 2)
-    cv2.putText(page, f"Exam: {cfg.exam_id}", (lay.margin_left, 218), _FONT, 0.6, (0, 0, 0), 1)
-    cv2.putText(
-        page, f"Student: {student_id or '__________'}", (lay.margin_left, 245),
-        _FONT, 0.6, (0, 0, 0), 1,
-    )
+    # Baselines are derived from margin_top so the header can never collide with
+    # the choice-letter row when a layout moves the bubble grid.
+    lines = header_baselines(cfg)
+    cv2.putText(page, "OMR ANSWER SHEET", (lay.margin_left, lines["title"]), _FONT, 1.0, (0, 0, 0), 2)
+    cv2.putText(page, f"Exam: {cfg.exam_id}", (lay.margin_left, lines["meta"]), _FONT, 0.6, (0, 0, 0), 1)
     if cfg.page_count > 1:
+        # Same line as the exam id, right-aligned: a separate line would be pushed
+        # into the letter row as soon as margin_top gets tight.
+        page_label = f"Page {page_index + 1}/{cfg.page_count}"
         cv2.putText(
-            page, f"Page {page_index + 1}/{cfg.page_count}", (lay.margin_left, 272),
+            page, page_label,
+            (lay.page_width - lay.marker_margin - _text_width(page_label, 0.6, 1), lines["meta"]),
             _FONT, 0.6, (0, 0, 0), 1,
         )
+    cv2.putText(
+        page, f"Student: {student_id or '__________'}", (lay.margin_left, lines["student"]),
+        _FONT, 0.6, (0, 0, 0), 1,
+    )
 
     questions = cfg.questions_on_page(page_index)
 
-    # --- choice-letter header row ---
-    header_y = lay.margin_top - lay.row_spacing + 6
-    for c in range(cfg.choices_per_q):
-        x, _ = bubble_center_on_page(cfg, page_index, 0, c)
-        cv2.putText(page, cfg.letter(c), (x - 8, header_y), _FONT, 0.6, (0, 0, 0), 2)
+    # --- choice-letter header row (one set per used column) ---
+    header_y = lines["letters"]
+    for col in range(columns_used(cfg, page_index)):
+        for c in range(cfg.choices_per_q):
+            x = lay.margin_left + col * column_spacing(cfg) + c * lay.choice_spacing
+            cv2.putText(page, cfg.letter(c), (x - 8, header_y), _FONT, 0.6, (0, 0, 0), 2)
 
     # --- bubbles (numbered by their global question index) ---
+    # The number is right-aligned against its column so it can never grow into the
+    # ArUco marker on the left edge, and it shrinks instead of overflowing.
+    label_left_limit = lay.marker_margin + lay.marker_size + 8
     for row, q in enumerate(questions):
-        qy_label = lay.margin_top + row * lay.row_spacing + 6
-        cv2.putText(page, f"{q + 1}.", (lay.margin_left - 60, qy_label), _FONT, 0.6, (0, 0, 0), 2)
+        x0, y = bubble_center_on_page(cfg, page_index, row, 0)
+        qy_label = y + 6
+        label = f"{q + 1}."
+        available = x0 - 12 - label_left_limit
+        scale, thickness = _fit_scale(label, available)
+        cv2.putText(
+            page, label, (x0 - 12 - _text_width(label, scale, thickness), qy_label),
+            _FONT, scale, (0, 0, 0), thickness,
+        )
         for c in range(cfg.choices_per_q):
             x, y = bubble_center_on_page(cfg, page_index, row, c)
             cv2.circle(page, (x, y), lay.bubble_radius, (0, 0, 0), 2)
 
     return page
+
+
+def _text_width(label: str, scale: float, thickness: int) -> int:
+    """Text width in pixels (cv2 returns ((w, h), baseline) on OpenCV >= 4.x)."""
+    size, _ = cv2.getTextSize(label, _FONT, scale, thickness)
+    return size[0]
+
+
+def _fit_scale(label: str, available: int, base: float = 0.6):
+    """Pick the largest font scale (>= 0.4) whose text fits in `available` pixels."""
+    for scale in (base, 0.5, 0.4):
+        thickness = 2 if scale >= 0.6 else 1
+        if _text_width(label, scale, thickness) <= available:
+            return scale, thickness
+    return 0.4, 1
 
 
 def generate_sheet(

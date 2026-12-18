@@ -3,6 +3,7 @@ package com.gr1.exam.module.paperexam.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gr1.exam.core.exception.BadRequestException;
 import com.gr1.exam.external.vision.config.VisionProperties;
 import com.gr1.exam.module.paperexam.entity.PaperExam;
 import com.gr1.exam.module.paperexam.entity.PaperExamAnswer;
@@ -40,6 +41,28 @@ public class PaperExamOmrLayoutService {
     public static final int DEFAULT_QUESTIONS_PER_PAGE = 14;
 
     /**
+     * Sức chứa một trang của layout đang dùng, suy ra từ số lựa chọn.
+     * Dùng làm fallback khi đề chưa lưu `questions_per_page`.
+     */
+    public int resolveCapacity(String layoutJson, int choicesPerQ) {
+        OmrLayoutGeometry.LayoutValues values =
+                OmrLayoutGeometry.LayoutValues.fromJson(layoutJson, objectMapper);
+        return OmrLayoutGeometry.capacity(values, choicesPerQ);
+    }
+
+    /**
+     * Layout JSON cho một đề mới: chọn số cột / số hàng / số câu mỗi trang theo
+     * số lựa chọn thực tế của đề thay vì hằng số cố định.
+     */
+    public String buildLayoutJson(int choicesPerQ, int totalQuestions) {
+        OmrLayoutGeometry.LayoutValues values =
+                OmrLayoutGeometry.LayoutValues.fromJson(visionProperties.getOmrLayout(), objectMapper);
+        OmrLayoutGeometry.Grid grid =
+                OmrLayoutGeometry.resolve(values, choicesPerQ, totalQuestions);
+        return OmrLayoutGeometry.toLayoutJson(values, choicesPerQ, grid, objectMapper);
+    }
+
+    /**
      * Số lựa chọn tối đa trong đề — quyết định số cột ô tô trên phiếu.
      * Lấy theo số đáp án của câu có nhiều đáp án nhất.
      */
@@ -58,17 +81,42 @@ public class PaperExamOmrLayoutService {
     }
 
     /**
-     * Số câu trên mỗi trang phiếu — đọc từ layout của đề, fallback về mặc định.
-     * Giá trị này quyết định offset câu toàn cục khi ghép các trang.
+     * Số câu trên mỗi trang phiếu — đọc từ layout của đề.
+     *
+     * <p>Fallback: sức chứa của layout mặc định theo số lựa chọn của đề, rồi mới
+     * tới cấu hình/hằng số. Giá trị này quyết định offset câu toàn cục khi ghép trang.
      */
     public int resolveQuestionsPerPage(PaperExam paperExam) {
         Integer fromLayout = readLayoutInt(paperExam, "questions_per_page");
         if (fromLayout != null && fromLayout > 0) {
             return fromLayout;
         }
+        int choicesPerQ = resolveChoicesPerQ(paperExam);
+        int capacity = resolveCapacity(resolveLayoutJson(paperExam), choicesPerQ);
+        if (capacity > 0) {
+            return capacity;
+        }
         return visionProperties.getDefaultQuestionsPerPage() > 0
                 ? visionProperties.getDefaultQuestionsPerPage()
                 : DEFAULT_QUESTIONS_PER_PAGE;
+    }
+
+    /**
+     * Bảo đảm layout đã lưu còn chứa được số lựa chọn hiện tại của đề.
+     *
+     * <p>Đề in phiếu xong rồi giáo viên thêm đáp án vào câu hỏi gốc: layout cũ có
+     * thể không đủ cột, khi đó các ô tô sẽ tràn ra ngoài trang thay vì báo lỗi.
+     */
+    public void validateLayoutFitsChoices(PaperExam paperExam, int choicesPerQ) {
+        OmrLayoutGeometry.LayoutValues values =
+                OmrLayoutGeometry.LayoutValues.fromJson(resolveLayoutJson(paperExam), objectMapper);
+        int lastBubbleRight = values.safeMarginLeft()
+                + (choicesPerQ - 1) * values.choiceSpacing() + values.bubbleRadius();
+        if (lastBubbleRight > values.usableRight()) {
+            throw new BadRequestException(
+                    "Phiếu OMR của đề không đủ chỗ cho " + choicesPerQ
+                            + " lựa chọn mỗi câu. Hãy tạo lại đề để sinh phiếu với layout mới.");
+        }
     }
 
     /** Số trang cần thiết để chứa hết câu hỏi của đề. */

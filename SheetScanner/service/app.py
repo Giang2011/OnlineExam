@@ -138,6 +138,17 @@ def _build_config(
     if qpp < 1:
         raise ValueError("questionsPerPage must be >= 1")
 
+    built_layout = _build_layout(layout)
+    # When the backend pinned an explicit grid we can refuse a request that would
+    # draw bubbles past the page edge instead of silently clipping them.
+    if built_layout.rows_per_column > 0:
+        capacity = max(1, built_layout.columns) * built_layout.rows_per_column
+        if qpp > capacity:
+            raise ValueError(
+                f"questionsPerPage ({qpp}) exceeds the layout capacity ({capacity} = "
+                f"{built_layout.columns} columns x {built_layout.rows_per_column} rows)"
+            )
+
     cfg = ExamConfig(
         exam_id=exam_id,
         num_questions=num_questions,
@@ -146,7 +157,7 @@ def _build_config(
         fill_threshold=fill_threshold,
         ambiguity_margin=ambiguity_margin,
         questions_per_page=qpp,
-        layout=_build_layout(layout),
+        layout=built_layout,
     )
     return cfg
 

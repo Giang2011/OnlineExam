@@ -166,6 +166,7 @@ class PaperExamServiceTest {
         when(paperExamChapterConfigRepository.findByPaperExamId(501)).thenReturn(List.of(
                 PaperExamChapterConfig.builder().id(601).chapter(chapter).questionCount(2).build()
         ));
+        when(omrLayoutService.buildLayoutJson(any(Integer.class), eq(2))).thenReturn("{}");
         when(omrLayoutService.resolveQuestionsPerPage(any(PaperExam.class))).thenReturn(2);
         when(omrLayoutService.resolveChoicesPerQ(any(PaperExam.class))).thenReturn(4);
         when(omrLayoutService.resolvePageCount(2, 2)).thenReturn(1);
