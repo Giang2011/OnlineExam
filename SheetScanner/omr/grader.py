@@ -362,8 +362,11 @@ def annotate(warped: np.ndarray, result: SheetResult, cfg: ExamConfig) -> np.nda
             cv2.circle(out, (sx, sy), r + 3, colour, 2)
 
         if qr.needs_review:
-            # flag the row for human review, to the right of the last bubble
-            fx = cfg.layout.margin_left + cfg.choices_per_q * cfg.layout.choice_spacing
+            # Flag the row for human review, 12px right of the last bubble of the
+            # row's own column. If that runs past the usable area we accept the
+            # overlap rather than moving the label somewhere it could collide worse.
+            last_x, _ = bubble_center_on_page(cfg, qr.page_index, row, cfg.choices_per_q - 1)
+            fx = last_x + cfg.layout.bubble_radius + 12
             label = _REVIEW_LABELS.get(qr.status, qr.status)
             _put_text(out, label, (fx, cy + 6), 16, _YELLOW)
 

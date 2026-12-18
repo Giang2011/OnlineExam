@@ -446,8 +446,9 @@ def test_annotate_draws_the_review_label_in_vietnamese(cfg, blank_sheet):
 
     annotated = annotate(blank_sheet, result, cfg)
 
-    # The label sits to the right of the last bubble column.
-    fx = cfg.layout.margin_left + cfg.choices_per_q * cfg.layout.choice_spacing
+    # The label sits 12px right of the last bubble of the row's column.
+    last_x, _ = bubble_center_on_page(cfg, 0, 0, cfg.choices_per_q - 1)
+    fx = last_x + cfg.layout.bubble_radius + 12
     _, cy = bubble_center_on_page(cfg, 0, 0, 0)
     region = annotated[max(0, cy - 20):cy + 12, fx:fx + 140]
     yellow = (region[:, :, 2] > 150) & (region[:, :, 1] > 130) & (region[:, :, 0] < 90)
@@ -492,5 +493,40 @@ def test_annotate_header_shows_the_page_number_not_the_whole_exam_score(tmp_path
                        multi_page_cfg.layout.page_width - 340:multi_page_cfg.layout.page_width]
     ink = (header[:, :, 0] < 200).sum()
     assert ink > 0, "expected a header to be drawn on a multi-page exam"
+
+
+def test_review_label_starts_right_of_its_own_column():
+    """With several columns the label must clear the bubbles of its own column.
+
+    It used to be anchored at `margin_left + choices * choice_spacing`, which is
+    the end of column 0 only, so it landed on top of the column-2 bubbles.
+    """
+    from omr.config import ExamConfig, Layout
+    from omr.geometry import column_spacing, rows_per_column
+
+    layout = Layout(columns=2, rows_per_column=12, column_spacing=284, margin_left=170)
+    cfg = ExamConfig(
+        exam_id="EXAM-COL", num_questions=24, choices_per_q=4,
+        answer_key=[], questions_per_page=24, layout=layout,
+    )
+    blank = np.full((layout.page_height, layout.page_width, 3), 255, np.uint8)
+    result = grade_page(blank, cfg, page_index=0, answer_key=[])
+
+    # question at index 12 is row 0 of the second column
+    row = 12
+    last_x, _ = bubble_center_on_page(cfg, 0, row, cfg.choices_per_q - 1)
+    assert last_x == layout.margin_left + column_spacing(cfg) + 3 * layout.choice_spacing
+
+    annotated = annotate(blank, result, cfg)
+    fx = last_x + layout.bubble_radius + 12
+    _, cy = bubble_center_on_page(cfg, 0, row, 0)
+    region = annotated[cy - 20:cy + 12, fx:fx + 140]
+    yellow = (region[:, :, 2] > 150) & (region[:, :, 1] > 130) & (region[:, :, 0] < 90)
+    assert yellow.sum() > 0, "expected the yellow review label of the second column"
+
+    # and nothing is drawn between the last bubble and the label
+    gap = annotated[cy - 20:cy + 12, last_x + layout.bubble_radius + 2:fx]
+    assert np.all(gap > 200)
+    assert rows_per_column(cfg) == 12
 
 
