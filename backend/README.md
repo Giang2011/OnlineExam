@@ -37,7 +37,7 @@ Hệ thống cung cấp giải pháp thi trắc nghiệm trên máy tính với 
 - **Xóa mềm (Soft Delete)** — Tất cả thao tác xóa đều là soft delete (`deleted = true`).
 - **Kết xuất PDF** — Xuất đề thi + đáp án ra PDF chuẩn chỉnh, sẵn sàng in ấn.
 - **Đề giấy riêng biệt (`paperexam`)** — Cho phép Admin/Teacher tạo đề giấy từ kho câu hỏi theo môn/chương, snapshot câu hỏi/đáp án tại thời điểm tạo, sau đó preview / xuất PDF / xem đáp án / xóa mềm.
-- **Quét phiếu trả lời (Vision)** — Tích hợp luồng chấm bài giấy bằng ảnh scan, hỗ trợ form 75, single choice và multiple choice, lưu kết quả scan chi tiết theo từng câu.
+- **Quét phiếu trả lời (Vision)** — Tích hợp luồng chấm bài giấy bằng ảnh scan qua engine **SheetScanner**: layout OMR do backend sinh động (ArUco marker + QR), hỗ trợ single/multiple choice, multi-page, lưu kết quả scan chi tiết theo từng câu.
 
 ---
 
@@ -51,11 +51,11 @@ Hệ thống cung cấp giải pháp thi trắc nghiệm trên máy tính với 
 | **Persistence** | Spring Data JPA + Hibernate | — |
 | **Database** | MySQL | 8.x+ |
 | **Validation** | Spring Validation (Jakarta) | — |
-| **Caching** | Spring Cache | — |
 | **Build tool** | Maven | — |
 | **Utility** | Lombok | — |
 | **API Docs** | Swagger / SpringDoc OpenAPI | — |
-| **Vision (external)** | Python Service (OCR/Object Detection) | Planned |
+| **PDF** | OpenHTMLtoPDF | Đề giấy + phiếu OMR |
+| **Vision (external)** | SheetScanner (Python/FastAPI) | OMR: ArUco + QR, `fillRatios` |
 
 ---
 
@@ -98,16 +98,16 @@ Dự án được tổ chức theo mô hình **Package by Feature**, giúp mỗi
 src/main/java/com/gr1/exam/
 ├── ExamApplication.java
 ├── core/
+├── external/
+│   └── vision/      # tích hợp SheetScanner (scan phiếu, sinh phiếu OMR)
 ├── module/
 │   ├── user/
 │   ├── question/
 │   ├── exam/
 │   ├── session/
 │   ├── grading/
-│   ├── paperexam/   # module đề giấy riêng biệt
-│   └── external/    # tích hợp dịch vụ bên ngoài (vision, ...)
-├── uploads/
-└── external/
+│   └── paperexam/   # module đề giấy riêng biệt
+└── uploads/
 ```
 
 ---
@@ -244,7 +244,7 @@ Hệ thống sử dụng 3 role: **ADMIN** > **TEACHER** > **STUDENT**
 ### 7. Tích hợp Vision (`external/vision`)
 - Gọi HTTP tới Python microservice để xử lý ảnh phiếu trả lời.
 - Tách riêng lớp `VisionClient`, DTO request/response, cấu hình timeout/retry và exception riêng cho luồng scan.
-- Nhận diện đáp án tô trên form 75, hỗ trợ single choice, multiple choice và câu bỏ trống.
+- Nhận diện đáp án tô trên phiếu OMR do backend sinh (layout động, không còn form 75 cứng), hỗ trợ single choice, multiple choice, multi-page và câu bỏ trống.
 - Backend map kết quả nhận diện sang `paperexam` để chấm điểm và lưu lịch sử scan.
 - Lưu raw vision output và chi tiết từng câu để phục vụ debug/review lại kết quả.
 - *(Roadmap)* OCR trích xuất câu hỏi từ PDF/ảnh scan.
@@ -295,42 +295,20 @@ mkdir -p uploads
 
 ## ⚙️ Cấu hình
 
-Chỉnh sửa file `src/main/resources/application.properties`:
+`application.properties` **không được commit** (chứa mật khẩu DB/admin). Sao chép từ mẫu
+`src/main/resources/application.example.properties` rồi điền giá trị:
 
-```properties
-# ── Database ──
-spring.datasource.url=jdbc:mysql://localhost:3306/online_exam_db
-spring.datasource.username=root
-spring.datasource.password=your_password
-
-# ── JPA / Hibernate ──
-spring.jpa.hibernate.ddl-auto=validate
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
-
-# ── Xác thực cookie phiên (Spring Session JDBC) ──
-spring.session.store-type=jdbc
-spring.session.jdbc.initialize-schema=always
-server.servlet.session.timeout=8h
-server.servlet.session.cookie.name=EXAMSESSION
-server.servlet.session.cookie.http-only=true
-server.servlet.session.cookie.same-site=lax
-
-# ── Server ──
-server.port=8080
-server.servlet.context-path=/api/v1
-
-# ── Default Admin Account (seed khi khởi động) ──
-app.admin.username=admin
-app.admin.password=12345678
-
-# ── File Upload ──
-spring.servlet.multipart.max-file-size=10MB
-spring.servlet.multipart.max-request-size=15MB
-
-# ── Upload Directory ──
-app.upload.dir=uploads
+```bash
+cd backend/src/main/resources
+copy application.example.properties application.properties   # Windows
 ```
+
+Các profile `application-dev.properties` / `application-prod.properties` cũng bị gitignore
+(`ddl-auto` = `update` ở dev, `validate` ở prod; cookie `secure` bật ở prod).
+
+Danh sách đầy đủ các key nằm trong `src/main/resources/application.example.properties`
+(datasource, session cookie, upload 40MB/file − 50MB/request, `app.session.*`,
+`app.admin.*`, `app.base-url`, `app.vision.*`).
 
 ---
 
@@ -339,9 +317,9 @@ app.upload.dir=uploads
 ### Authentication
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `POST` | `/api/auth/login` | Đăng nhập bằng `username` + `password`, set cookie `EXAMSESSION` + `XSRF-TOKEN` | Public |
-| `POST` | `/api/auth/logout` | Đăng xuất, invalidate phiên | Public |
-| `GET` | `/api/auth/me` | Thông tin user hiện tại | Authenticated |
+| `POST` | `/api/v1/auth/login` | Đăng nhập bằng `username` + `password`, set cookie `EXAMSESSION` + `XSRF-TOKEN` | Public |
+| `POST` | `/api/v1/auth/logout` | Đăng xuất, invalidate phiên | Public |
+| `GET` | `/api/v1/auth/me` | Thông tin user hiện tại | Authenticated |
 
 > ⚠️ **Không có route đăng ký.** Tất cả tài khoản được tạo bởi Admin/Teacher.
 > 🔒 Các request `POST`/`PUT`/`DELETE` cần header `X-XSRF-TOKEN` lấy từ cookie `XSRF-TOKEN`.
@@ -349,39 +327,39 @@ app.upload.dir=uploads
 ### Users — Quản lý Tài khoản
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `GET` | `/api/users` | Danh sách users (Admin: tất cả; Teacher: chỉ students) | ADMIN, TEACHER |
-| `GET` | `/api/users/{id}` | Chi tiết user (Teacher chỉ xem STUDENT) | ADMIN, TEACHER |
-| `POST` | `/api/users/students` | Tạo tài khoản Student | ADMIN, TEACHER |
-| `POST` | `/api/users/teachers` | Tạo tài khoản Teacher | ADMIN |
-| `PUT` | `/api/users/{id}` | Cập nhật tài khoản TEACHER | ADMIN |
-| `PUT` | `/api/users/me` | Teacher tự cập nhật thông tin | TEACHER |
-| `DELETE` | `/api/users/{id}` | Xoá user (soft delete) | ADMIN |
+| `GET` | `/api/v1/users` | Danh sách users (Admin: tất cả; Teacher: chỉ students) | ADMIN, TEACHER |
+| `GET` | `/api/v1/users/{id}` | Chi tiết user (Teacher chỉ xem STUDENT) | ADMIN, TEACHER |
+| `POST` | `/api/v1/users/students` | Tạo tài khoản Student | ADMIN, TEACHER |
+| `POST` | `/api/v1/users/teachers` | Tạo tài khoản Teacher | ADMIN |
+| `PUT` | `/api/v1/users/{id}` | Cập nhật tài khoản TEACHER | ADMIN |
+| `PUT` | `/api/v1/users/me` | Teacher tự cập nhật thông tin | TEACHER |
+| `DELETE` | `/api/v1/users/{id}` | Xoá user (soft delete) | ADMIN |
 
 ### Subjects — Môn học
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `GET` | `/api/subjects` | Danh sách môn học | ADMIN, TEACHER |
-| `GET` | `/api/subjects/{id}` | Chi tiết môn (kèm danh sách chương) | ADMIN, TEACHER |
-| `POST` | `/api/subjects` | Tạo môn học | ADMIN, TEACHER |
-| `PUT` | `/api/subjects/{id}` | Cập nhật | ADMIN, TEACHER |
-| `DELETE` | `/api/subjects/{id}` | Xoá (soft delete) | ADMIN, TEACHER |
+| `GET` | `/api/v1/subjects` | Danh sách môn học | ADMIN, TEACHER |
+| `GET` | `/api/v1/subjects/{id}` | Chi tiết môn (kèm danh sách chương) | ADMIN, TEACHER |
+| `POST` | `/api/v1/subjects` | Tạo môn học | ADMIN, TEACHER |
+| `PUT` | `/api/v1/subjects/{id}` | Cập nhật | ADMIN, TEACHER |
+| `DELETE` | `/api/v1/subjects/{id}` | Xoá (soft delete) | ADMIN, TEACHER |
 
 ### Chapters — Chương trong Môn học
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `GET` | `/api/subjects/{subjectId}/chapters` | Danh sách chương của môn | ADMIN, TEACHER |
-| `POST` | `/api/subjects/{subjectId}/chapters` | Thêm chương (chỉ `name`) | ADMIN, TEACHER |
-| `PUT` | `/api/subjects/{subjectId}/chapters/{id}` | Sửa chương (chỉ `name`) | ADMIN, TEACHER |
-| `DELETE` | `/api/subjects/{subjectId}/chapters/{id}` | Xoá chương (soft delete) | ADMIN, TEACHER |
+| `GET` | `/api/v1/subjects/{subjectId}/chapters` | Danh sách chương của môn | ADMIN, TEACHER |
+| `POST` | `/api/v1/subjects/{subjectId}/chapters` | Thêm chương (chỉ `name`) | ADMIN, TEACHER |
+| `PUT` | `/api/v1/subjects/{subjectId}/chapters/{id}` | Sửa chương (chỉ `name`) | ADMIN, TEACHER |
+| `DELETE` | `/api/v1/subjects/{subjectId}/chapters/{id}` | Xoá chương (soft delete) | ADMIN, TEACHER |
 
 ### Questions — Câu hỏi (`multipart/form-data`)
 | Method | Endpoint | Content-Type | Mô tả | Quyền |
 |---|---|---|---|---|
-| `GET` | `/api/questions` | — | Danh sách câu hỏi (filter by subject, chapter) | ADMIN, TEACHER |
-| `GET` | `/api/questions/{id}` | — | Chi tiết (kèm answers + imageUrl) | ADMIN, TEACHER |
-| `POST` | `/api/questions` | `multipart/form-data` | Tạo câu hỏi + đáp án (tùy chọn upload ảnh) | ADMIN, TEACHER |
-| `PUT` | `/api/questions/{id}` | `multipart/form-data` | Cập nhật (tùy chọn upload ảnh mới) | ADMIN, TEACHER |
-| `DELETE` | `/api/questions/{id}` | — | Xoá (soft delete) | ADMIN, TEACHER |
+| `GET` | `/api/v1/questions` | — | Danh sách câu hỏi (filter by subject, chapter) | ADMIN, TEACHER |
+| `GET` | `/api/v1/questions/{id}` | — | Chi tiết (kèm answers + imageUrl) | ADMIN, TEACHER |
+| `POST` | `/api/v1/questions` | `multipart/form-data` | Tạo câu hỏi + đáp án (tùy chọn upload ảnh) | ADMIN, TEACHER |
+| `PUT` | `/api/v1/questions/{id}` | `multipart/form-data` | Cập nhật (tùy chọn upload ảnh mới) | ADMIN, TEACHER |
+| `DELETE` | `/api/v1/questions/{id}` | — | Xoá (soft delete) | ADMIN, TEACHER |
 
 ### Uploads — File ảnh (Public)
 | Method | Endpoint | Mô tả | Quyền |
@@ -391,39 +369,47 @@ app.upload.dir=uploads
 ### Exams — Kỳ thi
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `GET` | `/api/exams` | DS kỳ thi | ALL |
-| `GET` | `/api/exams/{id}` | Chi tiết kỳ thi | ALL |
-| `POST` | `/api/exams` | Tạo kỳ thi | ADMIN, TEACHER |
-| `PUT` | `/api/exams/{id}` | Cập nhật | ADMIN, TEACHER |
-| `DELETE` | `/api/exams/{id}` | Xoá (soft delete) | ADMIN, TEACHER |
-| `POST` | `/api/exams/{id}/participants` | Thêm thí sinh | ADMIN, TEACHER |
-| `GET` | `/api/exams/{id}/participants` | D.S thí sinh | ADMIN, TEACHER |
-| `DELETE` | `/api/exams/{id}/participants/{userId}` | Xóa thí sinh khỏi kỳ thi | ADMIN, TEACHER |
+| `GET` | `/api/v1/exams` | DS kỳ thi | ALL |
+| `GET` | `/api/v1/exams/{id}` | Chi tiết kỳ thi | ALL |
+| `POST` | `/api/v1/exams` | Tạo kỳ thi | ADMIN, TEACHER |
+| `PUT` | `/api/v1/exams/{id}` | Cập nhật | ADMIN, TEACHER |
+| `DELETE` | `/api/v1/exams/{id}` | Xoá (soft delete) | ADMIN, TEACHER |
+| `POST` | `/api/v1/exams/{id}/participants` | Thêm thí sinh | ADMIN, TEACHER |
+| `GET` | `/api/v1/exams/{id}/participants` | D.S thí sinh | ADMIN, TEACHER |
+| `DELETE` | `/api/v1/exams/{id}/participants/{userId}` | Xóa thí sinh khỏi kỳ thi | ADMIN, TEACHER |
 
 ### Exam Sessions — Phiên thi
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `POST` | `/api/sessions/start/{examId}` | Bắt đầu phiên thi | STUDENT |
-| `GET` | `/api/sessions/{id}/questions` | Lấy đề thi | STUDENT |
-| `POST` | `/api/sessions/{id}/submit` | Nộp bài one-shot | STUDENT |
+| `POST` | `/api/v1/sessions/start/{examId}` | Bắt đầu hoặc resume phiên thi | STUDENT |
+| `GET` | `/api/v1/sessions/active` | Phiên đang diễn ra (204 nếu không có) | STUDENT |
+| `GET` | `/api/v1/sessions/{id}` | Chi tiết phiên (deadline, lượt thi) | STUDENT |
+| `GET` | `/api/v1/sessions/{id}/questions` | Lấy đề thi (từ snapshot) | STUDENT |
+| `GET` | `/api/v1/sessions/{id}/answers` | Đáp án draft đã autosave | STUDENT |
+| `PUT` | `/api/v1/sessions/{id}/answers` | Autosave đáp án | STUDENT |
+| `POST` | `/api/v1/sessions/{id}/submit` | Nộp bài one-shot, chấm điểm ngay | STUDENT |
 
 ### Results — Kết quả
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `GET` | `/api/results/session/{sessionId}` | Kết quả phiên thi | ALL |
-| `GET` | `/api/results/exam/{examId}` | Bảng điểm kỳ thi | ADMIN, TEACHER |
-| `GET` | `/api/results/me` | Lịch sử thi của tôi | STUDENT |
+| `GET` | `/api/v1/results/session/{sessionId}` | Kết quả phiên thi | ALL |
+| `GET` | `/api/v1/results/exam/{examId}` | Bảng điểm kỳ thi | ADMIN, TEACHER |
+| `GET` | `/api/v1/results/me` | Lịch sử thi của tôi | STUDENT |
 
 ### Paper Exams — Đề giấy riêng biệt (`module/paperexam`)
 | Method | Endpoint | Mô tả | Quyền |
 |---|---|---|---|
-| `POST` | `/api/paper-exams` | Tạo đề giấy từ kho câu hỏi của một môn học | ADMIN, TEACHER |
-| `GET` | `/api/paper-exams` | Danh sách đề giấy đã lưu | ADMIN, TEACHER |
-| `GET` | `/api/paper-exams/{id}` | Chi tiết metadata đề giấy | ADMIN, TEACHER |
-| `GET` | `/api/paper-exams/{id}/answers` | Xem đáp án để chấm bài giấy | ADMIN, TEACHER |
-| `GET` | `/api/paper-exams/{id}/pdf` | Xuất/download PDF đề giấy | ADMIN, TEACHER |
-| `GET` | `/api/paper-exams/{id}/pdf/preview` | Preview PDF đề giấy trên trình duyệt | ADMIN, TEACHER |
-| `DELETE` | `/api/paper-exams/{id}` | Xóa mềm đề giấy | ADMIN, TEACHER |
+| `POST` | `/api/v1/paper-exams` | Tạo đề giấy từ kho câu hỏi của một môn học | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams` | Danh sách đề giấy đã lưu | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams/{id}` | Chi tiết metadata đề giấy | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams/{id}/answers` | Xem đáp án để chấm bài giấy | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams/{id}/pdf` | Xuất/download PDF đề giấy | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams/{id}/pdf/preview` | Preview PDF đề giấy trên trình duyệt | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams/{id}/omr-sheet` | Sinh PDF phiếu trả lời OMR | ADMIN, TEACHER |
+| `POST` | `/api/v1/paper-exams/{id}/scan` | Quét ảnh phiếu (`images[]`) và chấm điểm | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams/{id}/scan-results` | Lịch sử quét của đề giấy | ADMIN, TEACHER |
+| `GET` | `/api/v1/paper-exams/scan-results/{scanResultId}` | Chi tiết 1 lần quét | ADMIN, TEACHER |
+| `DELETE` | `/api/v1/paper-exams/{id}` | Xóa mềm đề giấy | ADMIN, TEACHER |
 
 ---
 
@@ -498,9 +484,10 @@ Lưu vào bảng results
 ## 🗺 Roadmap
 
 - [x] **v2.0** — Restructure: 3-role, chapters, pre-generated variants, image support (multipart/form-data), soft delete
-- [ ] **v2.1** — Kết xuất đề thi & đáp án ra PDF
+- [x] **v2.1** — Kết xuất đề thi & đáp án ra PDF
 - [x] **v2.2** — Đề giấy riêng biệt: tạo/preview/PDF/xem đáp án/soft delete, snapshot dữ liệu tại thời điểm tạo
-- [ ] **v3.0** — Tích hợp Vision Service (quét phiếu trả lời)
+- [x] **v2.3** — Thi online nâng cao: autosave/resume, deadline server-side + scheduler, snapshot đề, `maxAttempts`
+- [x] **v3.0** — Tích hợp Vision Service (SheetScanner: quét phiếu OMR, multi-page, multiple choice)
 - [ ] **v4.0** — OCR/Object Detection: trích xuất câu hỏi từ PDF/ảnh scan
 - [ ] **Future** — Realtime exam monitoring (WebSocket), Analytics dashboard
 

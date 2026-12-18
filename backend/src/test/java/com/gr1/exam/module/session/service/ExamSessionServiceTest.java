@@ -1,6 +1,7 @@
 package com.gr1.exam.module.session.service;
 
 import com.gr1.exam.core.exception.BadRequestException;
+import com.gr1.exam.core.exception.ForbiddenException;
 import com.gr1.exam.core.exception.ResourceNotFoundException;
 import com.gr1.exam.module.exam.entity.Exam;
 import com.gr1.exam.module.exam.entity.ExamVariant;
@@ -86,7 +87,7 @@ class ExamSessionServiceTest {
         when(examParticipantRepository.existsByExamIdAndUserId(1, 10)).thenReturn(true);
         when(examSessionRepository.findByExamIdAndUserIdAndStatus(1, 10, ExamSession.Status.DOING))
                 .thenReturn(Optional.empty());
-        when(examVariantRepository.findByExamId(1)).thenReturn(List.of(variant));
+        when(examVariantRepository.findRandomByExamId(1)).thenReturn(Optional.of(variant));
         when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> {
             ExamSession saved = invocation.getArgument(0);
             saved.setId(1000);
@@ -121,7 +122,7 @@ class ExamSessionServiceTest {
         when(examParticipantRepository.existsByExamIdAndUserId(1, 10)).thenReturn(true);
         when(examSessionRepository.findByExamIdAndUserIdAndStatus(1, 10, ExamSession.Status.DOING))
                 .thenReturn(Optional.empty());
-        when(examVariantRepository.findByExamId(1)).thenReturn(List.of());
+        when(examVariantRepository.findRandomByExamId(1)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> examSessionService.startSession(1, 10))
                 .isInstanceOf(BadRequestException.class)
@@ -199,7 +200,7 @@ class ExamSessionServiceTest {
                 .thenReturn(Optional.empty());
         when(examSessionRepository.countByExamIdAndUserIdAndStatus(1, 10, ExamSession.Status.SUBMITTED))
                 .thenReturn(1L);
-        when(examVariantRepository.findByExamId(1)).thenReturn(List.of(variant));
+        when(examVariantRepository.findRandomByExamId(1)).thenReturn(Optional.of(variant));
         when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> {
             ExamSession saved = invocation.getArgument(0);
             saved.setId(1000);
@@ -265,7 +266,7 @@ class ExamSessionServiceTest {
 
         when(examSessionRepository.findById(500)).thenReturn(Optional.of(session));
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of(vq1));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201)).thenReturn(List.of(va1, va2));
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201))).thenReturn(List.of(va1, va2));
 
         List<ExamQuestionResponseDTO> result = examSessionService.getQuestions(500, 10);
 
@@ -280,7 +281,7 @@ class ExamSessionServiceTest {
     }
 
     @Test
-    void getQuestions_shouldThrowBadRequest_whenSessionNotOwnedByCaller() {
+    void getQuestions_shouldThrowForbidden_whenSessionNotOwnedByCaller() {
         Exam exam = buildOngoingExam(1);
         User owner = buildStudent(11, "owner");
         ExamVariant variant = buildVariant(100, exam, 0, true);
@@ -296,7 +297,7 @@ class ExamSessionServiceTest {
         when(examSessionRepository.findById(500)).thenReturn(Optional.of(session));
 
         assertThatThrownBy(() -> examSessionService.getQuestions(500, 10))
-                .isInstanceOf(BadRequestException.class)
+                .isInstanceOf(ForbiddenException.class)
                 .hasMessageContaining("không thuộc về bạn");
     }
 
@@ -338,8 +339,8 @@ class ExamSessionServiceTest {
 
         when(examSessionRepository.findByIdAndUserIdForUpdate(500, 10)).thenReturn(Optional.of(doingSession));
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of(vq1, vq2));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201)).thenReturn(List.of(va11, va12));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(202)).thenReturn(List.of(va21, va22));
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201, 202)))
+                .thenReturn(List.of(va11, va12, va21, va22));
         when(userAnswerRepository.findFirstByExamSessionIdAndVariantQuestionId(500, 201)).thenReturn(Optional.empty());
         when(userAnswerRepository.findFirstByExamSessionIdAndVariantQuestionId(500, 202)).thenReturn(Optional.empty());
         when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -403,7 +404,7 @@ class ExamSessionServiceTest {
 
         when(examSessionRepository.findByIdAndUserIdForUpdate(500, 10)).thenReturn(Optional.of(doingSession));
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of(vq1));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201)).thenReturn(List.of(valid));
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201))).thenReturn(List.of(valid));
 
         SubmitSessionRequestDTO request = new SubmitSessionRequestDTO();
         request.setAnswers(List.of(answerSubmission(201, List.of(999))));
@@ -481,11 +482,11 @@ class ExamSessionServiceTest {
 
         when(examSessionRepository.findById(500)).thenReturn(Optional.of(session));
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of(vq1));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201)).thenReturn(List.of(va1));
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201))).thenReturn(List.of(va1));
         when(userAnswerRepository.findFirstByExamSessionIdAndVariantQuestionId(500, 201)).thenReturn(Optional.empty());
         when(userAnswerRepository.save(any(UserAnswer.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(userAnswerRepository.findByExamSessionId(500)).thenReturn(List.of());
+        when(userAnswerRepository.findByExamSessionIdWithSelections(500)).thenReturn(List.of());
 
         SaveAnswersRequestDTO request = new SaveAnswersRequestDTO();
         request.setAnswers(List.of(answerSubmission(201, List.of(31))));
@@ -567,12 +568,12 @@ class ExamSessionServiceTest {
 
         when(examSessionRepository.findById(500)).thenReturn(Optional.of(session));
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of(vq1));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201)).thenReturn(List.of(va1, va2));
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201))).thenReturn(List.of(va1, va2));
         when(userAnswerRepository.findFirstByExamSessionIdAndVariantQuestionId(500, 201))
                 .thenReturn(Optional.of(existing));
         when(userAnswerRepository.save(any(UserAnswer.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(userAnswerRepository.findByExamSessionId(500)).thenReturn(List.of());
+        when(userAnswerRepository.findByExamSessionIdWithSelections(500)).thenReturn(List.of());
 
         // Đổi sang chọn a2 — phải xoá lựa chọn cũ trước khi insert (tránh duplicate key).
         SaveAnswersRequestDTO request = new SaveAnswersRequestDTO();
@@ -645,6 +646,82 @@ class ExamSessionServiceTest {
         assertThat(result.getSubmitSource()).isEqualTo("GRACE");
     }
 
+    @Test
+    void submitSession_shouldAllowWithinSpecGrace_whenDurationIsLongerThan120SecondsCap() {
+        // Bài 100 phút → grace theo đặc tả = min(300, max(15, 300)) = 300s.
+        // Với cap cũ 120s, nộp muộn 290s sẽ bị từ chối.
+        Exam exam = Exam.builder()
+                .id(1)
+                .title("Exam 100 minutes")
+                .subject(buildSubject(1))
+                .duration(100)
+                .totalQuestions(2)
+                .totalVariants(1)
+                .startTime(LocalDateTime.now().minusHours(2))
+                .endTime(LocalDateTime.now().plusHours(1))
+                .build();
+        User user = buildStudent(10, "student01");
+        ExamVariant variant = buildVariant(100, exam, 0, true);
+
+        ExamSession session = ExamSession.builder()
+                .id(500)
+                .exam(exam)
+                .user(user)
+                .variant(variant)
+                .status(ExamSession.Status.DOING)
+                .startTime(LocalDateTime.now().minusMinutes(110))
+                .deadlineAt(LocalDateTime.now().minusSeconds(290))
+                .build();
+
+        when(examSessionRepository.findByIdAndUserIdForUpdate(500, 10)).thenReturn(Optional.of(session));
+        when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of());
+        when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmitSessionRequestDTO request = new SubmitSessionRequestDTO();
+        request.setAnswers(List.of());
+
+        ExamSessionResponseDTO result = examSessionService.submitSession(500, 10, request);
+
+        assertThat(result.getSubmitSource()).isEqualTo("GRACE");
+    }
+
+    @Test
+    void submitSession_shouldReject_whenPastSpecGrace() {
+        // Bài 100 phút → grace 300s; nộp muộn 310s phải bị từ chối.
+        Exam exam = Exam.builder()
+                .id(1)
+                .title("Exam 100 minutes")
+                .subject(buildSubject(1))
+                .duration(100)
+                .totalQuestions(2)
+                .totalVariants(1)
+                .startTime(LocalDateTime.now().minusHours(2))
+                .endTime(LocalDateTime.now().plusHours(1))
+                .build();
+        User user = buildStudent(10, "student01");
+        ExamVariant variant = buildVariant(100, exam, 0, true);
+
+        ExamSession session = ExamSession.builder()
+                .id(500)
+                .exam(exam)
+                .user(user)
+                .variant(variant)
+                .status(ExamSession.Status.DOING)
+                .startTime(LocalDateTime.now().minusMinutes(110))
+                .deadlineAt(LocalDateTime.now().minusSeconds(310))
+                .build();
+
+        when(examSessionRepository.findByIdAndUserIdForUpdate(500, 10)).thenReturn(Optional.of(session));
+        when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubmitSessionRequestDTO request = new SubmitSessionRequestDTO();
+        request.setAnswers(List.of());
+
+        assertThatThrownBy(() -> examSessionService.submitSession(500, 10, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("quá thời gian thi");
+    }
+
     // ==================== Active session ====================
 
     @Test
@@ -701,7 +778,7 @@ class ExamSessionServiceTest {
                 .thenReturn(Optional.empty());
         when(examSessionRepository.countByExamIdAndUserIdAndStatus(1, 10, ExamSession.Status.SUBMITTED))
                 .thenReturn(0L);
-        when(examVariantRepository.findByExamId(1)).thenReturn(List.of(variant));
+        when(examVariantRepository.findRandomByExamId(1)).thenReturn(Optional.of(variant));
         when(examSessionRepository.save(any(ExamSession.class))).thenAnswer(invocation -> {
             ExamSession saved = invocation.getArgument(0);
             saved.setId(1000);
@@ -774,7 +851,7 @@ class ExamSessionServiceTest {
 
         when(examSessionRepository.findById(500)).thenReturn(Optional.of(session));
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of(vq1));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201)).thenReturn(List.of(va1));
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201))).thenReturn(List.of(va1));
 
         List<ExamQuestionResponseDTO> result = examSessionService.getQuestions(500, 10);
 
@@ -812,7 +889,7 @@ class ExamSessionServiceTest {
 
         when(examSessionRepository.findById(500)).thenReturn(Optional.of(session));
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(100)).thenReturn(List.of(vq1));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201)).thenReturn(List.of(va1));
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201))).thenReturn(List.of(va1));
 
         List<ExamQuestionResponseDTO> result = examSessionService.getQuestions(500, 10);
 

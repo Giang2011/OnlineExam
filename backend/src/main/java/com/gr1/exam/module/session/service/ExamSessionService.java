@@ -1,6 +1,7 @@
 package com.gr1.exam.module.session.service;
 
 import com.gr1.exam.core.exception.BadRequestException;
+import com.gr1.exam.core.exception.ForbiddenException;
 import com.gr1.exam.core.exception.ResourceNotFoundException;
 import com.gr1.exam.module.exam.entity.Exam;
 import com.gr1.exam.module.exam.entity.ExamVariant;
@@ -105,12 +106,9 @@ public class ExamSessionService {
                     + maxAttempts + " lượt).");
         }
 
-        // ★ Random chọn 1 variant đã tráo sẵn
-        List<ExamVariant> variants = examVariantRepository.findByExamId(examId);
-        if (variants.isEmpty()) {
-            throw new BadRequestException("Kỳ thi chưa có đề thi nào được tạo.");
-        }
-        ExamVariant assignedVariant = variants.get(new Random().nextInt(variants.size()));
+        // ★ Random chọn 1 variant đã tráo sẵn — chọn ngay ở DB, không load cả danh sách.
+        ExamVariant assignedVariant = examVariantRepository.findRandomByExamId(examId)
+                .orElseThrow(() -> new BadRequestException("Kỳ thi chưa có đề thi nào được tạo."));
 
         ExamSession session = ExamSession.builder()
                 .exam(exam)
@@ -137,9 +135,17 @@ public class ExamSessionService {
         List<ExamVariantQuestion> vQuestions = examVariantQuestionRepository
                 .findByVariantIdOrderByOrderIndex(variant.getId());
 
+        // Load toàn bộ đáp án của đề trong 1 query thay vì mỗi câu 1 query.
+        Map<Integer, List<ExamVariantAnswer>> answersByQuestionId = vQuestions.isEmpty()
+                ? Map.of()
+                : examVariantAnswerRepository
+                        .findWithAnswerByVariantQuestionIds(
+                                vQuestions.stream().map(ExamVariantQuestion::getId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(va -> va.getVariantQuestion().getId()));
+
         return vQuestions.stream().map(vq -> {
-            List<ExamVariantAnswer> vAnswers = examVariantAnswerRepository
-                    .findByVariantQuestionIdOrderByOrderIndex(vq.getId());
+            List<ExamVariantAnswer> vAnswers = answersByQuestionId.getOrDefault(vq.getId(), List.of());
 
             // ★ Đọc từ snapshot; fallback về entity live cho dữ liệu cũ (chưa backfill).
             // `safe*` bọc try/catch vì câu hỏi/đáp án đã bị soft-delete sẽ không
@@ -285,7 +291,7 @@ public class ExamSessionService {
         Map<Integer, ExamVariantQuestion> questionById = variantQuestions.stream()
                 .collect(Collectors.toMap(ExamVariantQuestion::getId, q -> q));
 
-        Set<Integer> uniqueQuestionIds = new HashSet<>();
+        Set<Integer> uniqueQuestionIds = new LinkedHashSet<>();
         for (QuestionAnswerSubmissionDTO answer : dto.getAnswers()) {
             Integer questionId = answer.getVariantQuestionId();
             if (!uniqueQuestionIds.add(questionId)) {
@@ -296,9 +302,15 @@ public class ExamSessionService {
             }
         }
 
+        // Load đáp án hợp lệ của mọi câu cần lưu trong 1 query (tránh N+1 khi
+        // upsertAnswerSelection validate từng câu).
+        Map<Integer, Set<Integer>> validAnswerIdsByQuestionId = loadValidAnswerIdsByQuestion(
+                new ArrayList<>(uniqueQuestionIds));
+
         for (QuestionAnswerSubmissionDTO answer : dto.getAnswers()) {
             upsertAnswerSelection(session, questionById.get(answer.getVariantQuestionId()),
-                    answer.getSelectedAnswerIds());
+                    answer.getSelectedAnswerIds(),
+                    validAnswerIdsByQuestionId.getOrDefault(answer.getVariantQuestionId(), Set.of()));
         }
 
         session.setLastSavedAt(LocalDateTime.now());
@@ -317,10 +329,11 @@ public class ExamSessionService {
                         "Phiên thi không tìm thấy với id: " + sessionId));
 
         if (!session.getUser().getId().equals(userId)) {
-            throw new BadRequestException("Phiên thi không thuộc về bạn.");
+            throw new ForbiddenException("Phiên thi không thuộc về bạn.");
         }
 
-        List<UserAnswer> userAnswers = userAnswerRepository.findByExamSessionId(sessionId);
+        List<UserAnswer> userAnswers = userAnswerRepository
+                .findByExamSessionIdWithSelections(sessionId);
 
         List<SessionAnswersResponseDTO.SavedAnswerDTO> answers = userAnswers.stream()
                 .map(ua -> SessionAnswersResponseDTO.SavedAnswerDTO.builder()
@@ -376,7 +389,7 @@ public class ExamSessionService {
                         "Phiên thi không tìm thấy với id: " + sessionId));
 
         if (!session.getUser().getId().equals(userId)) {
-            throw new BadRequestException("Phiên thi không thuộc về bạn.");
+            throw new ForbiddenException("Phiên thi không thuộc về bạn.");
         }
 
         Exam exam = session.getExam();
@@ -493,6 +506,9 @@ public class ExamSessionService {
 
     /**
      * Cửa sổ gia hạn = min(300s, max(15s, duration * 5%)).
+     *
+     * <p>Đặc tả cố định trần 300s cho mọi bài thi; property chỉ là fallback khi
+     * không xác định được thời lượng kỳ thi.
      */
     private int graceSecondsFor(ExamSession session) {
         Integer duration = session.getExam() == null ? null : session.getExam().getDuration();
@@ -500,7 +516,7 @@ public class ExamSessionService {
             return graceSeconds;
         }
         int proportional = (int) Math.round(duration * 60.0 * 0.05);
-        return Math.min(300, Math.max(15, Math.min(graceSeconds, proportional)));
+        return Math.min(300, Math.max(15, proportional));
     }
 
     /**
@@ -547,17 +563,45 @@ public class ExamSessionService {
                     answer.getSelectedAnswerIds() == null ? new ArrayList<>() : answer.getSelectedAnswerIds());
         }
 
+        // Load đáp án hợp lệ 1 lần cho cả đề thay vì query trong upsert từng câu.
+        Map<Integer, Set<Integer>> validAnswerIdsByQuestionId = loadValidAnswerIdsByQuestion(
+                variantQuestions.stream().map(ExamVariantQuestion::getId).toList());
+
         for (ExamVariantQuestion variantQuestion : variantQuestions) {
             List<Integer> selectedAnswerIds = submittedSelectionsByQuestion
                     .getOrDefault(variantQuestion.getId(), new ArrayList<>());
-            upsertAnswerSelection(session, variantQuestion, selectedAnswerIds);
+            upsertAnswerSelection(session, variantQuestion, selectedAnswerIds,
+                    validAnswerIdsByQuestionId.getOrDefault(variantQuestion.getId(), Set.of()));
         }
     }
 
     /**
-     * Upsert đáp án đã chọn cho 1 câu — dùng chung cho autosave và submit.
+     * Tập id đáp án hợp lệ theo từng câu, load trong 1 query.
+     * Đáp án đã bị soft-delete sẽ không resolve được proxy → bị loại bỏ.
      */
-    private void upsertAnswerSelection(ExamSession session, ExamVariantQuestion variantQuestion, List<Integer> selectedAnswerIds) {
+    private Map<Integer, Set<Integer>> loadValidAnswerIdsByQuestion(List<Integer> variantQuestionIds) {
+        if (variantQuestionIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Integer, Set<Integer>> result = new HashMap<>();
+        for (ExamVariantAnswer va : examVariantAnswerRepository
+                .findWithAnswerByVariantQuestionIds(variantQuestionIds)) {
+            Integer answerId = safeAnswerId(va);
+            if (answerId == null) {
+                continue;
+            }
+            result.computeIfAbsent(va.getVariantQuestion().getId(), k -> new HashSet<>()).add(answerId);
+        }
+        return result;
+    }
+
+    /**
+     * Upsert đáp án đã chọn cho 1 câu — dùng chung cho autosave và submit.
+     *
+     * @param validAnswerIds tập id đáp án hợp lệ của câu (đã load sẵn, tránh N+1)
+     */
+    private void upsertAnswerSelection(ExamSession session, ExamVariantQuestion variantQuestion,
+            List<Integer> selectedAnswerIds, Set<Integer> validAnswerIds) {
         List<Integer> normalizedIds = selectedAnswerIds == null ? new ArrayList<>() : selectedAnswerIds.stream()
                 .filter(Objects::nonNull)
                 .distinct()
@@ -565,15 +609,6 @@ public class ExamSessionService {
 
         // Validate selected answers belong to this variant question
         if (!normalizedIds.isEmpty()) {
-            List<ExamVariantAnswer> vAnswers = examVariantAnswerRepository
-                    .findByVariantQuestionIdOrderByOrderIndex(variantQuestion.getId());
-            // Đáp án đã bị soft-delete sẽ không resolve được proxy → bỏ qua,
-            // tránh EntityNotFoundException làm hỏng cả request autosave.
-            Set<Integer> validAnswerIds = vAnswers.stream()
-                    .map(va -> safeAnswerId(va))
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-
             for (Integer answerId : normalizedIds) {
                 if (!validAnswerIds.contains(answerId)) {
                     throw new BadRequestException("Đáp án " + answerId + " không thuộc câu hỏi " + variantQuestion.getId());
@@ -613,7 +648,7 @@ public class ExamSessionService {
                         "Phiên thi không tìm thấy với id: " + sessionId));
 
         if (!session.getUser().getId().equals(userId)) {
-            throw new BadRequestException("Phiên thi không thuộc về bạn.");
+            throw new ForbiddenException("Phiên thi không thuộc về bạn.");
         }
 
         if (session.getStatus() != ExamSession.Status.DOING) {

@@ -35,6 +35,7 @@ build/
 ### Local properties ###
 *.properties
 !.mvn/wrapper/maven-wrapper.properties
+!application.example.properties
 
 ### Module README files ###
 src/main/java/com/gr1/exam/**/README.md

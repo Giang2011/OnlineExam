@@ -1,5 +1,6 @@
 package com.gr1.exam.module.session.controller;
 
+import com.gr1.exam.core.exception.UnauthorizedException;
 import com.gr1.exam.module.session.dto.*;
 import com.gr1.exam.module.session.service.ExamSessionService;
 import com.gr1.exam.module.user.entity.User;
@@ -103,9 +104,12 @@ public class ExamSessionController {
      */
     private Integer getCurrentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new UnauthorizedException("Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.");
+        }
         String username = authentication.getName();
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy user: " + username));
+                .orElseThrow(() -> new UnauthorizedException("Không xác thực được người dùng hiện tại: " + username));
         return user.getId();
     }
 }

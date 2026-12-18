@@ -103,9 +103,9 @@ class GradingServiceTest {
         when(examSessionRepository.findById(1)).thenReturn(Optional.of(session));
         when(resultRepository.findByExamSessionId(1)).thenReturn(Optional.empty());
         when(examVariantQuestionRepository.findByVariantIdOrderByOrderIndex(301)).thenReturn(List.of(variantQuestion));
-        when(examVariantAnswerRepository.findByVariantQuestionIdOrderByOrderIndex(201))
+        when(examVariantAnswerRepository.findWithAnswerByVariantQuestionIds(List.of(201)))
                 .thenReturn(List.of(variantAnswer1, variantAnswer2, variantAnswer3));
-        when(userAnswerRepository.findByExamSessionId(1)).thenReturn(List.of(userAnswer));
+        when(userAnswerRepository.findByExamSessionIdWithSelections(1)).thenReturn(List.of(userAnswer));
         when(resultRepository.save(any(Result.class))).thenAnswer(invocation -> {
             Result saved = invocation.getArgument(0);
             saved.setId(999);

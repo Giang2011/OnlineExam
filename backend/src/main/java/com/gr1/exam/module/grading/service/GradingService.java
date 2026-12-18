@@ -169,13 +169,20 @@ public class GradingService {
      */
     private Map<Integer, Set<Integer>> loadCorrectAnswerIdsByQuestion(List<ExamVariantQuestion> variantQuestions) {
         Map<Integer, Set<Integer>> correctByVariantQuestion = new HashMap<>();
+        if (variantQuestions.isEmpty()) {
+            return correctByVariantQuestion;
+        }
+
+        // 1 query cho cả đề thay vì 1 query mỗi câu.
+        Map<Integer, List<ExamVariantAnswer>> answersByQuestionId = examVariantAnswerRepository
+                .findWithAnswerByVariantQuestionIds(
+                        variantQuestions.stream().map(ExamVariantQuestion::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(va -> va.getVariantQuestion().getId()));
 
         for (ExamVariantQuestion vq : variantQuestions) {
-            List<ExamVariantAnswer> variantAnswers = examVariantAnswerRepository
-                    .findByVariantQuestionIdOrderByOrderIndex(vq.getId());
-
             Set<Integer> correctIds = new HashSet<>();
-            for (ExamVariantAnswer va : variantAnswers) {
+            for (ExamVariantAnswer va : answersByQuestionId.getOrDefault(vq.getId(), List.of())) {
                 // Dữ liệu cũ chưa backfill (content_snapshot NULL) → fallback về entity live.
                 // Đáp án đã bị soft-delete sẽ không resolve được proxy → coi như không đúng.
                 boolean legacy = va.getContentSnapshot() == null;
@@ -201,7 +208,7 @@ public class GradingService {
     }
 
     private Map<Integer, Set<Integer>> loadSelectedAnswerIdsByVarQuestion(Integer examSessionId) {
-        List<UserAnswer> userAnswers = userAnswerRepository.findByExamSessionId(examSessionId);
+        List<UserAnswer> userAnswers = userAnswerRepository.findByExamSessionIdWithSelections(examSessionId);
         Map<Integer, Set<Integer>> selectedByVarQuestion = new HashMap<>();
         for (UserAnswer userAnswer : userAnswers) {
             Set<Integer> selectedIds = userAnswer.getSelectedAnswers().stream()

@@ -1357,6 +1357,7 @@ Dùng để **khôi phục phiên thi sau khi đóng trình duyệt**. FE gọi 
 **Errors**:
 | Status | Khi nào |
 |---|---|
+| `403` | Phiên thi không thuộc về thí sinh đang đăng nhập |
 | `400` | Câu hỏi không thuộc phiên thi / đáp án không thuộc câu hỏi |
 | `400` | Đã quá thời gian thi (bài đã được hệ thống tự nộp) |
 
@@ -1417,6 +1418,8 @@ Dùng để **khôi phục phiên thi sau khi đóng trình duyệt**. FE gọi 
 
 > [!WARNING]
 > **Không trả về `isCorrect`** — Student không được biết đáp án đúng khi đang thi!
+
+> `sessionId` của thí sinh khác → `403 Forbidden`.
 
 ---
 

@@ -36,7 +36,7 @@ public interface ExamSessionRepository extends JpaRepository<ExamSession, Intege
     /**
      * Các phiên DOING đã quá hạn (deadline_at + grace < now) — dùng cho scheduler tự nộp.
      */
-    @Query("SELECT s FROM ExamSession s WHERE s.status = :status "
+    @Query("SELECT s FROM ExamSession s JOIN FETCH s.exam WHERE s.status = :status "
             + "AND s.deadlineAt IS NOT NULL AND s.deadlineAt < :cutoff "
             + "ORDER BY s.deadlineAt ASC")
     List<ExamSession> findExpiredDoingSessions(@Param("status") ExamSession.Status status,

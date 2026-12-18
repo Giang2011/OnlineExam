@@ -1,5 +1,6 @@
 package com.gr1.exam.module.user.controller;
 
+import com.gr1.exam.core.exception.UnauthorizedException;
 import com.gr1.exam.module.user.dto.*;
 import com.gr1.exam.module.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -144,6 +145,9 @@ public class UserController {
 
     private String getCurrentUsername() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new UnauthorizedException("Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.");
+        }
         return authentication.getName();
     }
 }

@@ -51,9 +51,10 @@ Hệ thống được xây dựng theo mô hình backend module hoá theo tính 
 | Bảo mật | Spring Security, Spring Session (JDBC) + cookie HttpOnly |
 | Cơ sở dữ liệu | MySQL |
 | Validation | Jakarta Validation |
-| Cache | Spring Cache |
+| PDF | OpenHTMLtoPDF |
 | API Documentation | SpringDoc / Swagger |
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4 |
+| Mobile | Flutter (Android) — paper exam & OMR |
 | Vision / OCR | Python service bọc engine `SheetScanner` (OMR bằng ArUco marker + QR) |
 
 ### 2.2 Cấu trúc module

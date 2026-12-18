@@ -26,7 +26,7 @@
 
 Sản phẩm hỗ trợ **song song 2 hình thức thi**:
 1. **Thi Trực Tuyến (Online Exam):** Học sinh đăng nhập, làm bài trên giao diện web có đếm ngược thời gian, tự động lưu bài nháp và trả kết quả/bảng điểm ngay khi nộp bài.
-2. **Thi Giấy Trầm Tích & Quét Ảnh (Paper Exam & Vision Integration):** Giáo viên tạo đề thi từ ngân hàng câu hỏi, xuất ra file PDF chuẩn in ấn kèm đáp án. Sau khi học sinh tô phiếu trả lời (Form 75), giáo viên sử dụng công cụ quét ảnh (tích hợp Python Vision Service / OCR) để chấm điểm tự động.
+2. **Thi Giấy & Quét Ảnh (Paper Exam & Vision Integration):** Giáo viên tạo đề thi từ ngân hàng câu hỏi, xuất ra file PDF chuẩn in ấn kèm đáp án. Học sinh tô phiếu trả lời OMR (layout do backend sinh động, neo bằng 4 ArUco marker + QR), sau đó giáo viên quét ảnh phiếu qua engine **SheetScanner** để chấm điểm tự động.
 
 ---
 
@@ -58,7 +58,7 @@ Sản phẩm hỗ trợ **song song 2 hình thức thi**:
 - **Quản lý đáp án & Mã đề giấy:** Hỗ trợ xem preview, quản lý đáp án chi tiết và in phiếu soi đáp án cho giáo viên.
 
 ### 5. Tích hợp Quét Phiếu Trả Lời Giấy (Vision Service Integration)
-- **Kiến trúc Microservice bóc tách:** Backend Java quản lý nghiệp vụ ➔ Gọi REST API sang **Python Vision Service** (bọc engine `open-mcr`) ➔ Nhận dữ liệu đáp án tô trên ảnh phiếu scan (Form 75).
+- **Kiến trúc Microservice bóc tách:** Backend Java quản lý nghiệp vụ ➔ Gọi REST API sang **SheetScanner** (Python/FastAPI, engine OMR) ➔ Nhận dữ liệu đáp án tô trên ảnh phiếu scan. Layout phiếu do backend kiểm soát (`PaperExam.omrLayout`), hỗ trợ multiple choice và multi-page.
 - **Xử lý linh hoạt:** Chuẩn hóa dữ liệu nhận diện (`SUCCESS`, `NEEDS_REVIEW`, `FAILED_TO_READ`), lưu vết chi tiết từng ô đáp án được tô, độ tin cậy (confidence) để giáo viên rà soát bài tô mờ.
 
 ### 6. Quản lý Người dùng & Bảo mật Phân quyền
@@ -78,7 +78,6 @@ Sản phẩm hỗ trợ **song song 2 hình thức thi**:
 | **Security** | Spring Security 6 + Spring Session JDBC | Stateful Authentication bằng cookie `EXAMSESSION` (HttpOnly) + CSRF cookie |
 | **Persistence** | Spring Data JPA / Hibernate | ORM Mapping, Soft Delete Auditing |
 | **Database** | MySQL 8.x | Hệ quản trị cơ sở dữ liệu quan hệ chính |
-| **Caching** | Spring Cache | In-memory caching cho danh mục môn học, chương |
 | **PDF Engine** | OpenHTMLtoPDF (PdfBox) | Render HTML template + CSS sang PDF in ấn |
 | **API Document** | SpringDoc / OpenAPI 3 | Swagger UI tương tác trực tiếp (`/swagger-ui.html`) |
 
@@ -87,15 +86,16 @@ Sản phẩm hỗ trợ **song song 2 hình thức thi**:
 |---|---|---|
 | **Core Framework** | React 19 + TypeScript | Xây dựng Single Page Application (SPA) chuẩn tuýp |
 | **Build Tool** | Vite 8 | Tốc độ HMR cực nhanh, tối ưu hóa bundle size |
-| **Styling** | Tailwind CSS v3 | Design System hiện đại, responsive layout |
+| **Styling** | Tailwind CSS v4 | Design System hiện đại, responsive layout |
 | **Routing** | React Router DOM v7 | Quản lý điều hướng client-side & Route Guards |
-| **HTTP Client** | Axios | `withCredentials` + tự gắn header `X-XSRF-TOKEN` & xử lý lỗi tập trung |
-| **UI Components** | Lucide React, Tremor, SweetAlert2, React Hot Toast | Thư viện icons, biểu đồ báo cáo & thông báo toast đẹp mắt |
+| **Data & State** | TanStack Query + Zustand | Server state (cache, refetch) + client state |
+| **HTTP Client** | `fetch` (api-client) | `credentials: 'include'` + tự gắn header `X-XSRF-TOKEN` & xử lý lỗi tập trung |
+| **UI Components** | shadcn/ui, Lucide React, Recharts, Sonner | Components, icons, biểu đồ báo cáo & toast |
 
 ### 🔹 Vision Service (Tích hợp Bài thi Giấy)
 | Thành phần | Công nghệ | Chi tiết |
 |---|---|---|
-| **Vision Engine** | Python 3.10+ / `open-mcr` | Nhận diện Marker, bóc tách vùng tô phiếu trả lời trắc nghiệm (Form 75) |
+| **Vision Engine** | Python 3.10+ / `SheetScanner` | Đọc ArUco marker + QR, đo `fillRatios` từng ô, trả câu toàn cục cho multi-page |
 
 ---
 
@@ -125,7 +125,7 @@ Sản phẩm hỗ trợ **song song 2 hình thức thi**:
                ▼ Database                                 ▼ Static Files & API
 ┌──────────────────────────────┐          ┌──────────────────────────────┐
 │        MySQL Database        │          │    External Vision Service   │
-│   (Tables, Indexes, Foreign) │          │  (Python / open-mcr Engine)  │
+│   (Tables, Indexes, Foreign) │          │  (Python / SheetScanner OMR) │
 └──────────────────────────────┘          └──────────────────────────────┘
 ```
 
@@ -139,44 +139,46 @@ Giang2011/Online_Exam/
 │
 ├── backend/                          # Spring Boot Backend Project
 │   ├── sql_init/
-│   │   └── init.sql                  # Script tạo Database & dữ liệu mẫu
+│   │   ├── init.sql                  # Script tạo Database & dữ liệu mẫu
+│   │   └── migration_v3..v6.sql      # Migration thủ công (Spring Session, snapshot, OMR...)
 │   ├── src/main/java/com/gr1/exam/
 │   │   ├── ExamApplication.java      # Main Application Entry Point
 │   │   ├── core/                     # Configuration, Security, Exception, Utilities
-│   │   │   ├── config/               # Security, WebMVC, Cache configs
+│   │   │   ├── config/               # Security, WebMVC, Swagger configs
 │   │   │   ├── exception/            # Global Exception Handler
+│   │   │   ├── initializer/          # Seed admin + backfill snapshot
 │   │   │   ├── security/             # Session filter, UserDetailsService
-│   │   │   └── util/                 # Helper functions
+│   │   │   └── utils/                # Helper functions
 │   │   ├── external/                 # Tích hợp dịch vụ bên ngoài
-│   │   │   └── vision/               # External Vision integration client
+│   │   │   └── vision/               # Client SheetScanner (scan, sinh phiếu)
 │   │   └── module/                   # Modules nghiệp vụ (Package by Feature)
 │   │       ├── user/                 # Quản lý tài khoản & xác thực
 │   │       ├── question/             # Môn học, chương, câu hỏi & đáp án
 │   │       ├── exam/                 # Quản lý kỳ thi & thuật toán tráo đề
-│   │       ├── session/              # Phân công & phiên làm bài thi online
+│   │       ├── session/              # Phiên thi, autosave, nộp bài, deadline
 │   │       ├── grading/              # Chấm điểm & báo cáo kết quả
-│   │       └── paperexam/            # Quản lý đề giấy & xuất PDF
+│   │       └── paperexam/            # Đề giấy, PDF, phiếu OMR, scan
 │   ├── uploads/                      # Thư mục chứa hình ảnh upload
 │   └── pom.xml                       # Maven Dependencies File
 │
-└── frontend/                         # React TypeScript Frontend Project
-    ├── public/                       # Assets tĩnh công khai
-    ├── src/
-    │   ├── main.tsx                  # Client Entry Point
-    │   ├── App.tsx                   # Main React App Wrapper
-    │   ├── app/                      # Routing & State Providers
-    │   │   ├── routes/               # AppRoutes & Route Guards (Role-based)
-    │   │   └── providers/            # Auth & Theme Providers
-    │   ├── features/                 # Các màn hình nghiệp vụ
-    │   │   ├── auth/                 # Trang Đăng nhập & quản lý Token
-    │   │   ├── admin/                # Quản trị viên & Giáo viên (CRUD, Báo cáo, Đề giấy)
-    │   │   └── student/              # Sinh viên (Danh sách thi, Giao diện làm bài, Kết quả)
-    │   └── shared/                   # Components & Utilities dùng chung
-    │       ├── components/           # Button, Modal, Table, Pagination, Toast, Skeleton...
-    │       └── lib/                  # Axios Client, Auth Storage helpers
-    ├── package.json                  # Frontend Dependencies & Scripts
-    ├── tailwind.config.js            # Cấu hình Tailwind CSS
-    └── vite.config.ts                # Cấu hình Vite Build Tool
+├── frontend/
+│   ├── web/                          # React 19 + Vite + TS + Tailwind v4 (SPA chính)
+│   │   ├── src/
+│   │   │   ├── app/                  # Providers, router, guards, layouts
+│   │   │   ├── features/             # auth, users, subjects, questions, exams,
+│   │   │   │                         # exam-taking, results, paper-exams
+│   │   │   ├── shared/               # Components, hooks, lib (api-client, csrf...)
+│   │   │   └── lib/                  # shadcn/ui sinh ra
+│   │   ├── e2e/                      # Playwright
+│   │   ├── package.json
+│   │   └── vite.config.ts            # port 5173, proxy /api + /uploads
+│   └── mobile/                       # Flutter (Android) — chỉ paper exam & OMR
+│
+└── SheetScanner/                     # Python FastAPI OMR engine (+ CLI, Streamlit)
+    ├── service/app.py                # POST /scan, POST /sheets/generate
+    ├── omr/                          # detector, geometry, grader, sheet_generator
+    └── tests/                        # pytest
+```
 ```
 
 ---
@@ -274,7 +276,7 @@ Khi thí sinh **Nộp bài**:
 
 ### 3. Quy Trình Thi Giấy & Tích Hợp Vision/OCR
 ```text
-[Tạo Đề Giấy] ➔ [Snapshot Câu Hỏi] ➔ [Xuất File PDF Đề Thi] ➔ [Phát Đề & Phiếu Form 75]
+[Tạo Đề Giấy] ➔ [Snapshot Câu Hỏi] ➔ [Xuất File PDF Đề Thi] ➔ [Phát Đề & Phiếu OMR]
                                                                          │
 [Xem Bảng Điểm] ◄── [Backend Chấm Điểm] ◄── [Nhận Kết Quả Scan] ◄── [Quét Ảnh Scan/Camera]
 ```
@@ -288,6 +290,8 @@ Khi thí sinh **Nộp bài**:
 - **Node.js:** Version 18.x hoặc 20.x trở lên (đi kèm `npm`).
 - **Database:** MySQL 8.0 trở lên.
 - **Maven:** 3.8+ (hoặc dùng wrapper `mvnw` đi kèm backend).
+- **Python 3.10+** (chỉ khi dùng luồng quét phiếu OMR — SheetScanner).
+- **Flutter SDK** (chỉ khi phát triển app mobile).
 
 ---
 
@@ -313,8 +317,13 @@ Khi thí sinh **Nộp bài**:
    cd backend
    ```
 
-2. **Kiểm tra thông tin cấu hình DB:**
-   Mở file `src/main/resources/application.properties` và điều chỉnh thông số kết nối MySQL nếu cần:
+2. **Tạo file cấu hình:**
+   `application.properties` không được commit (chứa mật khẩu). Sao chép từ mẫu:
+   ```bash
+   cd backend/src/main/resources
+   copy application.example.properties application.properties   # Windows
+   ```
+   Mở file vừa tạo và điền `spring.datasource.*`, `app.admin.password`, `app.base-url`, `app.vision.*` nếu cần:
    ```properties
    spring.datasource.url=jdbc:mysql://localhost:3306/online_exam_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
    spring.datasource.username=root
@@ -340,9 +349,9 @@ Khi thí sinh **Nộp bài**:
 
 ### ⚛️ 4. Cấu Hình & Chạy Frontend (React Vite)
 
-1. **Di chuyển vào thư mục frontend:**
+1. **Di chuyển vào thư mục frontend web:**
    ```bash
-   cd frontend
+   cd frontend/web
    ```
 
 2. **Cài đặt các gói phụ thuộc (Dependencies):**
@@ -364,11 +373,25 @@ Khi thí sinh **Nộp bài**:
    ```
 
 5. **Truy cập ứng dụng Web:**
-   Vite sẽ khởi tạo ứng dụng tại địa chỉ: `http://localhost:5173` (hoặc port được cấp tự động).
+   Vite chạy bắt buộc tại `http://localhost:5173` (`strictPort: true` — backend chỉ whitelist CORS port này), proxy `/api` và `/uploads` sang backend.
 
 ---
 
-### 🔑 5. Tài Khoản Đăng Nhập Mặc Định
+### 🐍 5. Chạy SheetScanner (tuỳ chọn, cho luồng quét phiếu OMR)
+
+```bash
+cd SheetScanner
+python -m venv .venv
+.\.venv\Scripts\activate          # Windows
+pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn service.app:app --host 127.0.0.1 --port 8000
+```
+
+Backend gọi service này ở `http://127.0.0.1:8000` cho `POST /scan` và `POST /sheets/generate`.
+
+---
+
+### 🔑 6. Tài Khoản Đăng Nhập Mặc Định
 
 Khi ứng dụng khởi động lần đầu, hệ thống tự động khởi tạo (seed) tài khoản Quản trị viên mặc định:
 
@@ -409,12 +432,18 @@ Các request `POST`/`PUT`/`DELETE` cần gửi kèm header `X-XSRF-TOKEN` lấy 
 - `POST /questions` - *(Admin/Teacher)* Tạo câu hỏi kèm danh sách đáp án (hỗ trợ upload ảnh multipart).
 - `PUT /questions/{id}` - *(Admin/Teacher)* Cập nhật nội dung câu hỏi, đáp án, ảnh minh họa.
 - `DELETE /questions/{id}` - *(Admin/Teacher)* Xóa mềm câu hỏi.
+- `GET /questions/import-template` - *(Admin/Teacher)* Tải file Excel mẫu để import câu hỏi.
+- `POST /questions/import` - *(Admin/Teacher)* Import câu hỏi từ file Excel (atomic — có lỗi thì không lưu câu nào).
 
 ### 📝 4. Quản Lý Kỳ Thi Online (`/api/v1/exams`)
 - `GET /exams` - Danh sách các kỳ thi (Admin/Teacher thấy tất cả; Student chỉ thấy kỳ thi được tham gia).
+- `GET /exams/{id}` - Chi tiết kỳ thi.
 - `POST /exams` - *(Admin/Teacher)* Tạo kỳ thi mới, cấu hình chương, đặt `maxAttempts` (số lượt thi tối đa) và tự động sinh $N$ mã đề Variant (kèm snapshot đóng băng đề).
+- `PUT /exams/{id}` - *(Admin/Teacher)* Sửa kỳ thi (chỉ khi `UPCOMING`; đổi cấu hình chương sẽ sinh lại đề).
+- `DELETE /exams/{id}` - *(Admin/Teacher)* Xóa mềm kỳ thi.
 - `POST /exams/{id}/participants` - *(Admin/Teacher)* Phân công danh sách sinh viên tham gia kỳ thi.
-- `GET /exams/{id}/variants` - *(Admin/Teacher)* Xem danh sách các mã đề tráo sẵn của kỳ thi.
+- `GET /exams/{id}/participants` - *(Admin/Teacher)* Danh sách thí sinh của kỳ thi.
+- `DELETE /exams/{examId}/participants/{userId}` - *(Admin/Teacher)* Xóa thí sinh khỏi kỳ thi.
 
 ### ⏱ 5. Phiên Thi & Làm Bài (`/api/v1/sessions`)
 - `POST /sessions/start/{examId}` - *(Student)* Bắt đầu làm bài thi (gán mã đề Variant ngẫu nhiên). Nếu đang có phiên `DOING` sẽ **trả lại phiên cũ** (resume) kèm đáp án đã autosave.
@@ -433,14 +462,21 @@ Các request `POST`/`PUT`/`DELETE` cần gửi kèm header `X-XSRF-TOKEN` lấy 
 > - **Snapshot đề**: nội dung câu hỏi/đáp án và cờ đáp án đúng được đóng băng lúc tạo kỳ thi → sửa ngân hàng câu hỏi sau đó **không** ảnh hưởng đề đang thi hay kết quả chấm.
 
 ### 📊 6. Kết Quả & Báo Cáo (`/api/v1/results`)
-- `GET /results/my-results` - *(Student)* Xem lịch sử kết quả các bài thi cá nhân.
+- `GET /results/me` - *(Student)* Xem lịch sử kết quả các bài thi cá nhân.
+- `GET /results/session/{sessionId}` - Xem kết quả 1 phiên thi (Student chỉ xem phiên của mình).
 - `GET /results/exam/{examId}` - *(Admin/Teacher)* Xem bảng điểm toàn bộ thí sinh trong kỳ thi.
 
 ### 📄 7. Đề Thi Giấy & Vision Integration (`/api/v1/paper-exams`)
 - `POST /paper-exams` - *(Admin/Teacher)* Tạo đề thi giấy từ kho câu hỏi.
-- `GET /paper-exams/{id}/export-pdf` - *(Admin/Teacher)* Xuất file PDF đề thi giấy chuẩn in ấn.
+- `GET /paper-exams` - *(Admin/Teacher)* Danh sách đề giấy.
+- `GET /paper-exams/{id}` - *(Admin/Teacher)* Chi tiết đề giấy.
+- `DELETE /paper-exams/{id}` - *(Admin/Teacher)* Xóa mềm đề giấy.
 - `GET /paper-exams/{id}/answers` - *(Admin/Teacher)* Xem bảng đáp án chi tiết của đề thi giấy.
-- `POST /paper-exams/{id}/scan` - *(Admin/Teacher)* Gửi ảnh scan bài làm giấy sang Vision Service để chấm điểm.
+- `GET /paper-exams/{id}/pdf` (và `/pdf/preview`) - *(Admin/Teacher)* Xuất/xem trước PDF đề thi giấy chuẩn in ấn.
+- `GET /paper-exams/{id}/omr-sheet` (và `/omr-sheet/preview`) - *(Admin/Teacher)* Sinh phiếu trả lời OMR (PDF).
+- `POST /paper-exams/{id}/scan` - *(Admin/Teacher)* Gửi **nhiều ảnh** (`images[]`, mỗi ảnh = 1 trang) sang SheetScanner để chấm điểm.
+- `GET /paper-exams/{id}/scan-results` - *(Admin/Teacher)* Lịch sử quét của đề giấy.
+- `GET /paper-exams/scan-results/{scanResultId}` - *(Admin/Teacher)* Chi tiết kết quả 1 lần quét.
 
 ---
 
@@ -450,7 +486,7 @@ Các request `POST`/`PUT`/`DELETE` cần gửi kèm header `X-XSRF-TOKEN` lấy 
    Hệ thống không xóa vật lý các dòng dữ liệu nghiệp vụ quan trọng. Thao tác xóa đặt thuộc tính `deleted = true`. Mọi câu truy vấn JPA Repository đều được gắn filter `@Where(clause = "deleted = false")` để đảm bảo dữ liệu toàn vẹn lịch sử.
 
 2. **Bảo Mật File Upload:**
-   Các tệp tin hình ảnh tải lên được lưu trữ tại thư mục `/uploads/` trên máy chủ và phục vụ dưới dạng tĩnh qua URL mã hóa. Kiểm tra đuôi file và giới hạn dung lượng tối đa 10MB/ảnh.
+   Các tệp tin hình ảnh tải lên được lưu trữ tại thư mục `/uploads/` trên máy chủ và phục vụ dưới dạng tĩnh. Backend kiểm tra content-type ảnh và giới hạn dung lượng (mặc định 40MB/file, 50MB/request).
 
 3. **Đồng Bộ Múi Giờ & Thời Gian Thi:**
    Mọi mốc thời gian (`created_at`, `start_time`, `end_time`) được lưu trữ chuẩn UTC trong DB và convert sang múi giờ địa phương ở Client. Hệ thống tự động chặn nộp bài khi quá hạn `end_time` + thời lượng cho phép.
@@ -462,7 +498,7 @@ Các request `POST`/`PUT`/`DELETE` cần gửi kèm header `X-XSRF-TOKEN` lấy 
 - [ ] **AI Proctoring:** Tích hợp nhận diện khuôn mặt và phát hiện quaykop qua Webcam trong quá trình thi online.
 - [ ] **OCR Trích Xuất Câu Hỏi:** Tự động đọc file PDF/Word đề thi có sẵn để import hàng loạt vào Ngân hàng câu hỏi.
 - [ ] **Realtime Monitoring Dashboard:** Giao diện cho giáo viên giám sát tiến độ làm bài của sinh viên theo thời gian thực (Websocket).
-- [ ] **Mobile Application:** Phát triển ứng dụng di động (React Native / Flutter) phục vụ sinh viên thi trên máy tính bảng/điện thoại.
+- [ ] **Mobile Application mở rộng:** App Flutter hiện chỉ phục vụ paper exam & OMR cho giáo viên; mở rộng cho học sinh thi trên máy tính bảng/điện thoại.
 
 ---
 
