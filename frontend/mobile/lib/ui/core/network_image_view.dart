@@ -21,7 +21,7 @@ class NetworkImageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = resolveUploadUrl(imageUrl, baseUrl: AppConfig.origin);
+    final url = resolveUploadUrl(imageUrl, baseUrl: AppConfig.baseUrl);
     if (url == null) return const SizedBox.shrink();
 
     return Image.network(
