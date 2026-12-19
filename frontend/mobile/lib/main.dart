@@ -7,11 +7,9 @@ import 'app/router.dart';
 import 'app/theme/app_theme.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/paper_exam_repository.dart';
-import 'data/repositories/subject_repository.dart';
 import 'data/services/api_client.dart';
 import 'data/services/connectivity_service.dart';
 import 'data/services/session_cookie_manager.dart';
-import 'domain/use_cases/paper_exam_config_validator.dart';
 import 'ui/features/auth/view_models/auth_view_model.dart';
 
 Future<void> main() async {
@@ -62,13 +60,9 @@ class _ExamMobileAppState extends State<ExamMobileApp> {
           value: sl<ConnectivityService>(),
         ),
         Provider<ApiClient>.value(value: sl<ApiClient>()),
-        // Repository và UseCase lấy từ service locator nhưng vẫn được expose qua
+        // Repository lấy từ service locator nhưng vẫn được expose qua
         // Provider để View đọc được bằng `context.read<T>()`.
-        Provider<SubjectRepository>.value(value: sl<SubjectRepository>()),
         Provider<PaperExamRepository>.value(value: sl<PaperExamRepository>()),
-        Provider<PaperExamConfigValidator>.value(
-          value: sl<PaperExamConfigValidator>(),
-        ),
       ],
       child: MaterialApp.router(
         title: 'Phòng Thi',

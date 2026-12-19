@@ -35,7 +35,6 @@ dependencies:
   # Platform — quét phiếu OMR bằng camera và chọn ảnh từ thư viện.
   image_picker: ^1.1.2
   camera: ^0.11.0
-  open_filex: ^4.7.0
 
   # Design system "Phòng thi" — Be Vietnam Pro (UI) + Noto Serif (nội dung đề).
   google_fonts: ^6.2.1

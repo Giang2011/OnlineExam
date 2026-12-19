@@ -4,14 +4,13 @@
 Android. Đây là sản phẩm anh em với `frontend/web` (React) — dùng chung backend
 Spring Boot tại `/api/v1` và chung design system "Phòng thi".
 
-## Phạm vi: chỉ Paper Exam
+## Phạm vi: chỉ chấm phiếu OMR
 
-App mobile **chỉ phục vụ luồng đề giấy & OMR** cho **giáo viên và quản trị
+App mobile **chỉ phục vụ luồng chấm phiếu OMR** cho **giáo viên và quản trị
 viên**:
 
-- Tạo đề giấy (chọn môn → cấu hình chương → sinh đề kèm phiếu trả lời OMR).
+- Chọn đề giấy có sẵn (đề giấy được tạo trên `frontend/web`).
 - Xem đáp án của đề giấy.
-- Tải PDF đề giấy và PDF phiếu trả lời OMR.
 - Quét phiếu OMR bằng camera hoặc chọn ảnh từ thư viện.
 - Xem lịch sử quét và chi tiết kết quả chấm từng câu.
 
@@ -58,8 +57,7 @@ lib/
 │   ├── repositories/       # Gọi API, map DTO → domain model
 │   └── services/           # ApiClient, cookie jar, connectivity
 ├── domain/                 # Tầng domain — không phụ thuộc Flutter
-│   ├── models/             # AppUser, PaperExam, Subject
-│   └── use_cases/          # PaperExamConfigValidator
+│   └── models/             # AppUser, PaperExam, ScanResult
 └── ui/                     # Tầng UI
     ├── core/               # Widget dùng chung (AppCard, dialogs, state views…)
     └── features/<feature>/
@@ -67,7 +65,7 @@ lib/
         └── views/          # Widget
 ```
 
-Feature hiện có: `auth` (đăng nhập, hồ sơ) và `paper_exams` (đề giấy + OMR).
+Feature hiện có: `auth` (đăng nhập, hồ sơ) và `paper_exams` (chấm OMR + kết quả).
 
 ## Hai điều phải nhớ
 
@@ -127,8 +125,8 @@ flutter test              # unit test
 flutter analyze           # static analysis
 ```
 
-Test hiện có phủ logic validate cấu hình chương của đề giấy
-(`PaperExamConfigValidator`).
+Test hiện có chốt hồi quy multipart của luồng quét
+(`paper_exam_scan_multipart_test.dart`).
 
 ## Tài liệu liên quan
 

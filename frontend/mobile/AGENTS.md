@@ -7,19 +7,18 @@ Hướng dẫn cho AI agent khi sửa code trong `frontend/mobile`.
 Ứng dụng Flutter (Android) cho hệ thống quản lý thi trắc nghiệm. Dùng chung
 backend Spring Boot với `frontend/web` (React). Đặc tả API: `../../API_SPEC.md`.
 
-## Phạm vi ứng dụng — CHỈ PAPER EXAM
+## Phạm vi ứng dụng — CHỈ CHẤM OMR
 
-App mobile **chỉ phục vụ luồng đề giấy & OMR** cho **TEACHER / ADMIN**:
+App mobile **chỉ phục vụ luồng chấm phiếu OMR** cho **TEACHER / ADMIN**:
 
-- Tạo đề giấy (chọn môn → cấu hình chương → sinh đề + phiếu OMR).
+- Chọn đề giấy có sẵn (tạo trên `frontend/web`).
 - Xem đáp án của đề giấy.
-- Tải PDF đề giấy và PDF phiếu trả lời OMR.
 - Quét phiếu OMR bằng camera hoặc chọn ảnh từ thư viện.
 - Xem lịch sử quét và chi tiết kết quả chấm từng câu.
 
-**Không** có trong app: thi online, làm bài, ngân hàng câu hỏi, quản lý kỳ
-thi, quản lý môn học/chương, quản lý tài khoản, kết quả online. Những phần
-đó thuộc `frontend/web`.
+**Không** có trong app: tạo đề giấy, tải PDF đề/phiếu OMR, xoá đề, thi online,
+làm bài, ngân hàng câu hỏi, quản lý kỳ thi, quản lý môn học/chương, quản lý
+tài khoản, kết quả online. Những phần đó thuộc `frontend/web`.
 
 Học sinh (`STUDENT`) **không được dùng app** — bị chặn ngay khi đăng nhập
 (`AuthViewModel`) với thông báo "Ứng dụng này dành cho giáo viên và quản trị
@@ -92,10 +91,7 @@ bắt buộc. Backend tự ghép các trang bằng `questionIndex` toàn cục n
 
 | Endpoint | Bắt buộc |
 |---|---|
-| `GET /subjects` | Trả **mảng phẳng** |
-| `GET /subjects/{id}` | Kèm `chapters[].questionCount` — dùng để chặn vượt sức chứa |
 | `POST /auth/login` | Trả `{ user: {...} }`, không phải user trực tiếp |
-| `POST /paper-exams` | Trả `200` (không phải `201`) |
 | `GET /paper-exams/{id}/answers` | `questions[].orderIndex` là **1-based**; `answers[].orderIndex` là **1-based** (1 = A) |
 | `GET /paper-exams/{id}/answers` | Dùng **`answerId`** làm định danh ổn định (không phải `id` snapshot) |
 
@@ -136,7 +132,7 @@ không giãn quá dài trên tablet.
 
 ## Test
 
-- Unit test cho UseCase (logic thuần) — `test/`.
+- Unit test cho logic thuần (validator, parser, multipart) — `test/`.
 - Widget test khi cần kiểm tra layout/behavior.
 - Không test network thật; mock `ApiClient` hoặc test tầng domain.
 

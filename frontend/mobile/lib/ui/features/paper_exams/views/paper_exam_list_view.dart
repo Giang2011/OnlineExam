@@ -6,7 +6,6 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../data/repositories/paper_exam_repository.dart';
 import '../../../../domain/models/paper_exam.dart';
-import '../../../core/dialogs.dart';
 import '../../../core/page_header.dart';
 import '../../../core/state_views.dart';
 import '../view_models/paper_exam_view_models.dart';
@@ -55,30 +54,20 @@ class _PaperExamListViewState extends State<PaperExamListView> {
                 children: [
                   PageHeader(
                     title: 'Đề giấy & OMR',
-                    description:
-                        'Sinh đề giấy in kèm phiếu trả lời OMR, quét bằng camera.',
-                    actions: [
-                      FilledButton.icon(
-                        onPressed: () => context.go('/paper-exams/new'),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Tạo đề giấy'),
-                      ),
-                    ],
+                    description: 'Chọn đề giấy để quét phiếu trả lời OMR.',
                   ),
                   if (_viewModel.paperExams.isEmpty)
                     const EmptyView(
                       title: 'Chưa có đề giấy',
-                      description: 'Tạo đề giấy để sinh phiếu trả lời OMR.',
+                      description:
+                          'Tạo đề giấy trên web để chấm phiếu ở đây.',
                       icon: Icons.description_outlined,
                     )
                   else
                     for (final paperExam in _viewModel.paperExams)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                        child: _PaperExamCard(
-                          paperExam: paperExam,
-                          onDelete: () => _confirmDelete(paperExam),
-                        ),
+                        child: _PaperExamCard(paperExam: paperExam),
                       ),
                 ],
               ),
@@ -89,28 +78,15 @@ class _PaperExamListViewState extends State<PaperExamListView> {
       backgroundColor: colors.paper,
     );
   }
-
-  Future<void> _confirmDelete(PaperExam paperExam) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Xoá đề giấy?',
-      message: 'Xoá "${paperExam.title}"? Thao tác này không thể hoàn tác.',
-      confirmLabel: 'Xoá',
-      isDestructive: true,
-    );
-    if (confirmed) await _viewModel.delete(paperExam.id);
-  }
 }
 
 class _PaperExamCard extends StatelessWidget {
-  const _PaperExamCard({required this.paperExam, required this.onDelete});
+  const _PaperExamCard({required this.paperExam});
 
   final PaperExam paperExam;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.examColors;
     final theme = Theme.of(context);
 
     return AppCard(
@@ -118,20 +94,7 @@ class _PaperExamCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(paperExam.title, style: theme.textTheme.titleMedium),
-              ),
-              IconButton(
-                onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline),
-                tooltip: 'Xoá đề giấy',
-                color: colors.slate,
-              ),
-            ],
-          ),
+          Text(paperExam.title, style: theme.textTheme.titleMedium),
           const SizedBox(height: AppSpacing.md),
           Wrap(
             spacing: AppSpacing.sm,

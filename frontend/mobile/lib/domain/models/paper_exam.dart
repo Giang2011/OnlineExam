@@ -100,34 +100,6 @@ class PaperExam {
   }
 }
 
-/// Payload tạo đề giấy.
-@immutable
-class PaperExamRequest {
-  const PaperExamRequest({
-    required this.title,
-    required this.subjectId,
-    required this.durationMinutes,
-    required this.totalQuestions,
-    required this.chapterConfigs,
-  });
-
-  final String title;
-  final int subjectId;
-  final int durationMinutes;
-  final int totalQuestions;
-  final List<PaperExamChapterConfig> chapterConfigs;
-
-  Map<String, dynamic> toJson() => {
-    'title': title,
-    'subjectId': subjectId,
-    'durationMinutes': durationMinutes,
-    'totalQuestions': totalQuestions,
-    'chapterConfigs': chapterConfigs
-        .map((c) => {'chapterId': c.chapterId, 'questionCount': c.questionCount})
-        .toList(),
-  };
-}
-
 /// Trạng thái tổng thể của một lần quét phiếu.
 enum ScanStatus {
   success('SUCCESS'),

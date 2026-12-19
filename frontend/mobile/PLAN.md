@@ -3,12 +3,12 @@
 Lộ trình triển khai ứng dụng mobile Flutter cho hệ thống quản lý thi trắc nghiệm.
 
 Trạng thái: **Phase 0 – 9 đã hoàn tất** (2026-11-14), **Phase 10 — thu hẹp về
-Paper Exam only** (2026-11-17).
+Paper Exam only** (2026-11-17), **Phase 11 — thu hẹp còn chấm OMR** (2026-12-19).
 
-> **Phạm vi app mobile (sau Phase 10):** chỉ phục vụ luồng đề giấy & OMR cho
-> TEACHER / ADMIN. Các phần thi online, ngân hàng câu hỏi, kỳ thi, môn học,
-> tài khoản và kết quả online đã **gỡ khỏi mobile** (thuộc `frontend/web`).
-> Xem mục Phase 10 ở cuối file.
+> **Phạm vi app mobile (sau Phase 11):** chỉ phục vụ luồng chấm phiếu OMR cho
+> TEACHER / ADMIN. Tạo đề giấy, xem PDF, thi online, ngân hàng câu hỏi, kỳ thi,
+> môn học, tài khoản và kết quả online đều thuộc `frontend/web`.
+> Xem mục Phase 11 ở cuối file.
 
 ---
 
@@ -137,6 +137,31 @@ chuyển từng style thủ công thay vì dùng `.copyWith` trên cả theme.
 - `AuthViewModel` chặn `STUDENT` ngay khi đăng nhập **và** khi khôi phục phiên:
   logout server + xoá cookie, hiện thông báo "Ứng dụng này dành cho giáo viên
   và quản trị viên.".
+
+---
+
+## Phase 11 — Thu hẹp còn chấm OMR ✅
+
+(2026-12-19) — Bỏ phần tạo đề giấy; app chỉ còn chấm phiếu bằng ảnh và xem kết quả.
+
+### Đã gỡ
+
+- Route `/paper-exams/new` và màn form tạo đề giấy (`paper_exam_form_view.dart`,
+  `paper_exam_form_view_model.dart`).
+- Nút tạo đề và nút xoá đề ở danh sách; `PaperExamListViewModel.delete`.
+- Tải PDF đề giấy / phiếu OMR, ô mã sinh viên và `OpenFilex` ở màn chi tiết;
+  `downloadPdf`, `downloadOmrSheet`, `_download`, `setStudentId` trong ViewModel.
+- `PaperExamRepository.create/delete/downloadPdf/downloadOmrSheet`,
+  `PaperExamRequest`.
+- `SubjectRepository`, `Subject`/`Chapter`, `PaperExamConfigValidator` cùng test
+  và fixture của validator.
+- Dependency `open_filex`.
+
+### Giữ lại
+
+- Danh sách đề giấy chỉ xem → chi tiết đề → quét OMR → kết quả chấm → chi tiết
+  từng câu.
+- Xem đáp án, hồ sơ/đăng xuất, chặn `STUDENT`, part `images` multipart.
 
 ---
 

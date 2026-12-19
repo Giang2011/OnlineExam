@@ -25,30 +25,6 @@ class PaperExamRepository {
     return PaperExam.fromJson(data);
   }
 
-  /// `POST /paper-exams` — backend trả **200** (không phải 201).
-  Future<PaperExam> create(PaperExamRequest request) async {
-    final data = await _api.post<Map<String, dynamic>>(
-      '/paper-exams',
-      body: request.toJson(),
-    );
-    return PaperExam.fromJson(data);
-  }
-
-  Future<void> delete(int id) async {
-    await _api.delete<void>('/paper-exams/$id');
-  }
-
-  /// `GET /paper-exams/{id}/pdf` — tải PDF đề giấy (không chứa `isCorrect`).
-  Future<List<int>> downloadPdf(int id) =>
-      _api.downloadBytes('/paper-exams/$id/pdf');
-
-  /// `GET /paper-exams/{id}/omr-sheet` — tải phiếu trả lời OMR.
-  Future<List<int>> downloadOmrSheet(int id, {String? studentId}) =>
-      _api.downloadBytes(
-        '/paper-exams/$id/omr-sheet',
-        query: studentId == null ? null : {'studentId': studentId},
-      );
-
   /// `GET /paper-exams/{id}/answers` — xem đáp án của đề giấy.
   Future<PaperExamAnswerSheet> answers(int paperExamId) async {
     final data = await _api.get<Map<String, dynamic>>(

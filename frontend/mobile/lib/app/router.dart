@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../ui/features/auth/views/login_view.dart';
 import '../ui/features/auth/views/profile_view.dart';
 import '../ui/features/paper_exams/views/paper_exam_detail_view.dart';
-import '../ui/features/paper_exams/views/paper_exam_form_view.dart';
 import '../ui/features/paper_exams/views/paper_exam_list_view.dart';
 import '../ui/features/paper_exams/views/scan_result_detail_view.dart';
 import '../ui/features/paper_exams/views/scan_view.dart';
@@ -51,16 +50,11 @@ GoRouter buildRouter({
         ),
         routes: [
           // Các route tĩnh phải khai báo trước route có tham số `:id`
-          // để go_router không nhầm "new"/"scan-results" với id đề giấy.
+          // để go_router không nhầm "scan-results" với id đề giấy.
           GoRoute(
             path: '/paper-exams',
             name: 'paper-exams',
             builder: (context, state) => const PaperExamListView(),
-          ),
-          GoRoute(
-            path: '/paper-exams/new',
-            name: 'paper-exam-new',
-            builder: (context, state) => const PaperExamFormView(),
           ),
           GoRoute(
             path: '/paper-exams/scan-results/:id',

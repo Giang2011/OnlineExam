@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_colors.dart';
@@ -24,7 +23,6 @@ class PaperExamDetailView extends StatefulWidget {
 
 class _PaperExamDetailViewState extends State<PaperExamDetailView> {
   late final PaperExamDetailViewModel _viewModel;
-  final _studentIdController = TextEditingController();
 
   @override
   void initState() {
@@ -34,12 +32,6 @@ class _PaperExamDetailViewState extends State<PaperExamDetailView> {
       widget.paperExamId,
     );
     _viewModel.load();
-  }
-
-  @override
-  void dispose() {
-    _studentIdController.dispose();
-    super.dispose();
   }
 
   @override
@@ -108,16 +100,6 @@ class _PaperExamDetailViewState extends State<PaperExamDetailView> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     OutlinedButton.icon(
-                      onPressed: _viewModel.isDownloading
-                          ? null
-                          : () => _downloadPdf(paperExam),
-                      icon: const Icon(Icons.picture_as_pdf_outlined),
-                      label: _viewModel.isDownloading
-                          ? const Text('Đang tải…')
-                          : const Text('Tải đề giấy (PDF)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton.icon(
                       onPressed: () => _loadAnswers(paperExam),
                       icon: const Icon(Icons.assignment_turned_in_outlined),
                       label: const Text('Xem đáp án'),
@@ -127,41 +109,22 @@ class _PaperExamDetailViewState extends State<PaperExamDetailView> {
               ),
               const SizedBox(height: AppSpacing.xl),
               Text(
-                'Phiếu trả lời OMR',
+                'Đáp án',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: _studentIdController,
-                onChanged: _viewModel.setStudentId,
-                decoration: const InputDecoration(
-                  labelText: 'Mã sinh viên (không bắt buộc)',
-                  hintText: 'VD: 2021001',
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              OutlinedButton.icon(
-                onPressed: _viewModel.isDownloading
-                    ? null
-                    : () => _downloadOmrSheet(paperExam),
-                icon: const Icon(Icons.download_outlined),
-                label: _viewModel.isDownloading
-                    ? const Text('Đang tải…')
-                    : const Text('Tải phiếu OMR (PDF)'),
-              ),
-              if (_viewModel.answerSheet != null) ...[
-                const SizedBox(height: AppSpacing.xl),
-                Text(
-                  'Đáp án',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.md),
+              if (_viewModel.answerSheet == null)
+                const EmptyView(
+                  title: 'Chưa tải đáp án',
+                  description: 'Bấm "Xem đáp án" để tải đáp án của đề giấy.',
+                  icon: Icons.assignment_turned_in_outlined,
+                )
+              else
                 for (final question in _viewModel.answerSheet!.questions)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: _AnswerCard(question: question),
                   ),
-              ],
               const SizedBox(height: AppSpacing.xl),
               Text(
                 'Kết quả quét (${_viewModel.scanResults.length})',
@@ -169,9 +132,15 @@ class _PaperExamDetailViewState extends State<PaperExamDetailView> {
               ),
               const SizedBox(height: AppSpacing.md),
               if (_viewModel.scanResults.isEmpty)
-                const EmptyView(
+                EmptyView(
                   title: 'Chưa có phiếu nào được quét',
                   icon: Icons.document_scanner_outlined,
+                  action: FilledButton.icon(
+                    onPressed: () =>
+                        context.go('/paper-exams/${paperExam.id}/scan'),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('Quét phiếu OMR'),
+                  ),
                 )
               else
                 for (final scan in _viewModel.scanResults)
@@ -185,30 +154,6 @@ class _PaperExamDetailViewState extends State<PaperExamDetailView> {
       ),
       backgroundColor: colors.paper,
     );
-  }
-
-  Future<void> _downloadPdf(PaperExam paperExam) async {
-    final file = await _viewModel.downloadPdf();
-    if (file == null || !mounted) return;
-
-    final result = await OpenFilex.open(file.path);
-    if (result.type != ResultType.done && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Đã tải về ${file.path}')),
-      );
-    }
-  }
-
-  Future<void> _downloadOmrSheet(PaperExam paperExam) async {
-    final file = await _viewModel.downloadOmrSheet();
-    if (file == null || !mounted) return;
-
-    final result = await OpenFilex.open(file.path);
-    if (result.type != ResultType.done && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Đã tải về ${file.path}')),
-      );
-    }
   }
 
   Future<void> _loadAnswers(PaperExam paperExam) async {
