@@ -220,6 +220,7 @@ class ScanResult {
     required this.updatedAt,
     this.studentId,
     this.imagePath,
+    this.annotatedImagePath,
     this.questionResults = const [],
     this.errors = const [],
   });
@@ -237,6 +238,11 @@ class ScanResult {
   final int totalNeedsReview;
   final int totalMultiMarked;
   final String? imagePath;
+
+  /// Ảnh phiếu đã khoanh (xanh đúng / đỏ sai / vàng cần xem lại).
+  ///
+  /// Nhiều trang nối bằng dấu phẩy; có thể `null` khi engine không trả ảnh.
+  final String? annotatedImagePath;
   final String createdAt;
   final String updatedAt;
   final List<QuestionScanResult> questionResults;
@@ -260,6 +266,7 @@ class ScanResult {
       totalNeedsReview: (json['totalNeedsReview'] as num?)?.toInt() ?? 0,
       totalMultiMarked: (json['totalMultiMarked'] as num?)?.toInt() ?? 0,
       imagePath: json['imagePath'] as String?,
+      annotatedImagePath: json['annotatedImagePath'] as String?,
       createdAt: json['createdAt'] as String? ?? '',
       updatedAt: json['updatedAt'] as String? ?? '',
       questionResults: raw

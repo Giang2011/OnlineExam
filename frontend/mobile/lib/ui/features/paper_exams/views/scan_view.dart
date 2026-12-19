@@ -15,6 +15,7 @@ import '../../../core/dialogs.dart';
 import '../../../core/page_header.dart';
 import '../../../core/state_views.dart';
 import '../view_models/scan_view_model.dart';
+import 'annotated_sheet_gallery.dart';
 
 /// Quét phiếu trả lời OMR bằng camera.
 class ScanView extends StatefulWidget {
@@ -91,20 +92,28 @@ class _ScanViewState extends State<ScanView> {
         // Camera trả kích thước theo cảm biến (xoay) — cần đảo chiều để khớp.
         if (previewSize == null) return const SizedBox.shrink();
 
-        return Center(
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.center,
-              child: FittedBox(
-                fit: BoxFit.cover,
-                child: SizedBox(
-                  width: previewSize.height,
-                  height: previewSize.width,
-                  child: CameraPreview(controller),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.center,
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox(
+                      width: previewSize.height,
+                      height: previewSize.width,
+                      child: CameraPreview(controller),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+            // Khung ngắm hướng dẫn — chưa detect marker thật, chỉ giúp
+            // người dùng đặt phiếu đúng vùng trước khi chụp.
+            _OmrGuideOverlay(color: colors.chalk),
+          ],
         );
       },
     );
@@ -324,6 +333,8 @@ class _ScanResultView extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        AnnotatedSheetGallery(annotatedImagePath: result.annotatedImagePath),
         if (result.errors.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
           AppCard(
@@ -436,3 +447,92 @@ class _Stat extends StatelessWidget {
     );
   }
 }
+
+/// Khung ngắm hướng dẫn đặt phiếu OMR trong vùng camera.
+///
+/// Đây chỉ là overlay hướng dẫn (chưa detect ArUco marker thật trên máy):
+/// 4 góc khung + chữ nhắc, để người dùng canh phiếu trước khi bấm chụp.
+class _OmrGuideOverlay extends StatelessWidget {
+  const _OmrGuideOverlay({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Center(
+                child: AspectRatio(
+                  // Khổ phiếu A4 dọc (850x1100 chuẩn của engine OMR).
+                  aspectRatio: 850 / 1100,
+                  child: CustomPaint(
+                    painter: _CornerFramePainter(color: color),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Text(
+                'Đặt phiếu vào khung',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Vẽ 4 góc khung ngắm (kiểu viewfinder), không vẽ cạnh để camera vẫn nhìn rõ.
+class _CornerFramePainter extends CustomPainter {
+  const _CornerFramePainter({required this.color});
+
+  final Color color;
+
+  static const double _armLength = 28;
+  static const double _strokeWidth = 3;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = _strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final corners = [
+      (Offset.zero, const Offset(1, 0), const Offset(0, 1)),
+      (Offset(size.width, 0), const Offset(-1, 0), const Offset(0, 1)),
+      (Offset(0, size.height), const Offset(1, 0), const Offset(0, -1)),
+      (Offset(size.width, size.height), const Offset(-1, 0), const Offset(0, -1)),
+    ];
+
+    for (final (origin, horizontal, vertical) in corners) {
+      canvas.drawLine(origin, origin + horizontal * _armLength, paint);
+      canvas.drawLine(origin, origin + vertical * _armLength, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CornerFramePainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+

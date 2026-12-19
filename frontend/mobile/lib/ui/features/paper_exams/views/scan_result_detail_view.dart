@@ -10,6 +10,7 @@ import '../../../../domain/models/paper_exam.dart';
 import '../../../core/page_header.dart';
 import '../../../core/state_views.dart';
 import '../view_models/scan_result_detail_view_model.dart';
+import 'annotated_sheet_gallery.dart';
 
 /// Chi tiết kết quả chấm phiếu OMR — tổng hợp điểm và kết quả từng câu.
 class ScanResultDetailView extends StatefulWidget {
@@ -117,6 +118,10 @@ class _ScanResultDetailViewState extends State<ScanResultDetailView> {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AnnotatedSheetGallery(
+                annotatedImagePath: result.annotatedImagePath,
               ),
               if (result.errors.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
