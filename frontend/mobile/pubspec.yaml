@@ -36,6 +36,9 @@ dependencies:
   image_picker: ^1.1.2
   camera: ^0.11.0
 
+  # Nhận diện ArUco marker ngay trên máy (cùng DICT_4X4_50 với engine OMR Python).
+  opencv_dart: ^2.3.3
+
   # Design system "Phòng thi" — Be Vietnam Pro (UI) + Noto Serif (nội dung đề).
   google_fonts: ^6.2.1
 
@@ -51,3 +54,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+# Chỉ build các module OpenCV cần cho việc dò ArUco để giữ APK nhỏ.
+hooks:
+  user_defines:
+    dartcv4:
+      include_modules:
+        - imgproc
+        - objdetect
+        - aruco

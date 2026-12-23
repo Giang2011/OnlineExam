@@ -198,7 +198,7 @@ class _QuestionResultCard extends StatelessWidget {
       QuestionScanStatus.wrong => colors.pen,
       QuestionScanStatus.empty => colors.slate,
       QuestionScanStatus.multiMarked => colors.pen,
-      QuestionScanStatus.needsReview => colors.chalk,
+      QuestionScanStatus.needsReview => colors.amber,
       QuestionScanStatus.ignored => colors.slate,
     };
 

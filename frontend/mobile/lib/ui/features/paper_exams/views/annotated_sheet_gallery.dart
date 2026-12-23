@@ -163,7 +163,7 @@ class _AnnotatedLegend extends StatelessWidget {
       children: [
         _LegendChip(color: colors.jade, label: 'Xanh: ô đã tô đúng'),
         _LegendChip(color: colors.pen, label: 'Đỏ: ô đã tô sai'),
-        _LegendChip(color: colors.chalk, label: 'Vàng: cần xem lại'),
+        _LegendChip(color: colors.amber, label: 'Vàng: cần xem lại'),
       ],
     );
   }

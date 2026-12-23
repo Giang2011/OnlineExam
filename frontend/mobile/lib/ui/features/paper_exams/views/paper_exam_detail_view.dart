@@ -286,7 +286,7 @@ class _ScanResultTile extends StatelessWidget {
     final statusColor = switch (scan.status) {
       ScanStatus.success => colors.jade,
       ScanStatus.failedToRead => colors.pen,
-      ScanStatus.needsReview => colors.pen,
+      ScanStatus.needsReview => colors.amber,
       ScanStatus.timeout => colors.slate,
       ScanStatus.invalidImage => colors.pen,
       ScanStatus.serviceUnavailable => colors.slate,

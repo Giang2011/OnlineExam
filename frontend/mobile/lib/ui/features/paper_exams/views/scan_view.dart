@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +16,7 @@ import '../../../core/page_header.dart';
 import '../../../core/state_views.dart';
 import '../view_models/scan_view_model.dart';
 import 'annotated_sheet_gallery.dart';
+import 'omr_guide_overlay.dart';
 
 /// Quét phiếu trả lời OMR bằng camera.
 class ScanView extends StatefulWidget {
@@ -92,6 +93,17 @@ class _ScanViewState extends State<ScanView> {
         // Camera trả kích thước theo cảm biến (xoay) — cần đảo chiều để khớp.
         if (previewSize == null) return const SizedBox.shrink();
 
+        final swapsSides =
+            _viewModel.rotationDegrees == 90 || _viewModel.rotationDegrees == 270;
+        final uprightImageSize = Size(
+          swapsSides ? previewSize.height : previewSize.width,
+          swapsSides ? previewSize.width : previewSize.height,
+        );
+        final previewTransform = PreviewTransform.fit(
+          imageSize: uprightImageSize,
+          widgetSize: constraints.biggest,
+        );
+
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -110,9 +122,13 @@ class _ScanViewState extends State<ScanView> {
                 ),
               ),
             ),
-            // Khung ngắm hướng dẫn — chưa detect marker thật, chỉ giúp
-            // người dùng đặt phiếu đúng vùng trước khi chụp.
-            _OmrGuideOverlay(color: colors.chalk),
+            // Khung ngắm phản ánh 4 marker ArUco đọc được ngay trên máy:
+            // góc xanh = đã thấy, góc đỏ = thiếu; đủ 4 marker mới cho chụp.
+            OmrGuideOverlay(
+              alignment: _viewModel.alignment,
+              colors: colors,
+              previewTransform: previewTransform,
+            ),
           ],
         );
       },
@@ -222,7 +238,11 @@ class _ScanViewState extends State<ScanView> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _viewModel.status == ScanViewStatus.uploading
+                    // Chỉ chụp khi 4 marker đã đúng vị trí: ảnh lệch sẽ hỏng
+                    // bước warp phiếu ở server.
+                    onPressed:
+                        _viewModel.status == ScanViewStatus.uploading ||
+                            !_viewModel.alignment.canCapture
                         ? null
                         : _viewModel.capture,
                     icon: const Icon(Icons.camera_alt_outlined),
@@ -295,9 +315,12 @@ class _ScanResultView extends StatelessWidget {
     final colors = context.examColors;
     final theme = Theme.of(context);
 
-    final statusColor = result.status == ScanStatus.success
-        ? colors.jade
-        : colors.pen;
+    final statusColor = switch (result.status) {
+      ScanStatus.success => colors.jade,
+      ScanStatus.needsReview => colors.amber,
+      ScanStatus.timeout || ScanStatus.serviceUnavailable => colors.slate,
+      _ => colors.pen,
+    };
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -447,92 +470,3 @@ class _Stat extends StatelessWidget {
     );
   }
 }
-
-/// Khung ngắm hướng dẫn đặt phiếu OMR trong vùng camera.
-///
-/// Đây chỉ là overlay hướng dẫn (chưa detect ArUco marker thật trên máy):
-/// 4 góc khung + chữ nhắc, để người dùng canh phiếu trước khi bấm chụp.
-class _OmrGuideOverlay extends StatelessWidget {
-  const _OmrGuideOverlay({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Center(
-                child: AspectRatio(
-                  // Khổ phiếu A4 dọc (850x1100 chuẩn của engine OMR).
-                  aspectRatio: 850 / 1100,
-                  child: CustomPaint(
-                    painter: _CornerFramePainter(color: color),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-              child: Text(
-                'Đặt phiếu vào khung',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Vẽ 4 góc khung ngắm (kiểu viewfinder), không vẽ cạnh để camera vẫn nhìn rõ.
-class _CornerFramePainter extends CustomPainter {
-  const _CornerFramePainter({required this.color});
-
-  final Color color;
-
-  static const double _armLength = 28;
-  static const double _strokeWidth = 3;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = _strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final corners = [
-      (Offset.zero, const Offset(1, 0), const Offset(0, 1)),
-      (Offset(size.width, 0), const Offset(-1, 0), const Offset(0, 1)),
-      (Offset(0, size.height), const Offset(1, 0), const Offset(0, -1)),
-      (Offset(size.width, size.height), const Offset(-1, 0), const Offset(0, -1)),
-    ];
-
-    for (final (origin, horizontal, vertical) in corners) {
-      canvas.drawLine(origin, origin + horizontal * _armLength, paint);
-      canvas.drawLine(origin, origin + vertical * _armLength, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CornerFramePainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
