@@ -95,6 +95,9 @@ public class SecurityConfig {
                 // Uploads — Public (serve static files)
                 .requestMatchers("/uploads/**").permitAll()
 
+                // Import hàng loạt student — ADMIN/TEACHER (khai báo trước /users/{id})
+                .requestMatchers(HttpMethod.GET, "/users/students/import-template").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.POST, "/users/students/import").hasAnyRole("ADMIN", "TEACHER")
                 // Tạo student — ADMIN/TEACHER
                 .requestMatchers(HttpMethod.POST, "/users/students").hasAnyRole("ADMIN", "TEACHER")
                 // Tạo teacher — ADMIN only

@@ -305,6 +305,41 @@ Dùng để khôi phục trạng thái đăng nhập sau khi reload trang (hoặ
 
 ---
 
+### `GET /users/students/import-template` — File mẫu nhập hàng loạt Student
+
+| | |
+|---|---|
+| **Auth** | ✅ `ADMIN`, `TEACHER` |
+| **Response** | `200` · `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
+
+Trả file `.xlsx` gồm sheet `Học sinh` với 2 cột `Họ tên`, `MSSV` (kèm 1 dòng ví dụ) và sheet `Hướng dẫn`.
+
+---
+
+### `POST /users/students/import` — Tạo hàng loạt Student từ Excel
+
+| | |
+|---|---|
+| **Auth** | ✅ `ADMIN`, `TEACHER` |
+| **Content-Type** | `multipart/form-data` · part `file` (`.xlsx`, tối đa 500 dòng) |
+
+Đọc sheet `Học sinh` (hoặc sheet đầu tiên), dòng đầu là tiêu đề. Xử lý **từng dòng độc lập**: các dòng hợp lệ được tạo tài khoản `STUDENT` với `username` (`stu_xxxxxxxx`) và mật khẩu 10 ký tự tự sinh; dòng thiếu họ tên/MSSV, MSSV trùng trong file hoặc trùng tài khoản hiện có bị bỏ qua.
+
+**Response** `200 OK` — **file `.xlsx` nhị phân** (không phải JSON):
+- Sheet `Tài khoản`: `Họ tên | MSSV | Tài khoản | Mật khẩu` (chỉ các dòng tạo mới; mật khẩu plain text chỉ có trong file này).
+- Sheet `Bỏ qua`: `Dòng | Họ tên | MSSV | Lý do`.
+- Headers: `X-Import-Created-Count`, `X-Import-Skipped-Count`, `X-Import-Filename` (`tai-khoan-hoc-sinh.xlsx`).
+
+**Errors**:
+| Status | Khi nào |
+|---|---|
+| `400` | File không phải `.xlsx`, không có dòng dữ liệu, hoặc vượt quá 500 học sinh |
+
+> [!CAUTION]
+> **Mật khẩu chỉ trả về 1 lần trong file `.xlsx` kết quả.** Frontend phải tự động tải file về sau khi import thành công.
+
+---
+
 ### `POST /users/teachers` — Tạo Teacher
 
 | | |
@@ -2189,6 +2224,8 @@ axiosClient.interceptors.response.use(
 | **Users** | `GET` | `/users` | ADMIN, TEACHER |
 | | `GET` | `/users/{id}` | ADMIN, TEACHER |
 | | `POST` | `/users/students` | ADMIN, TEACHER |
+| | `GET` | `/users/students/import-template` | ADMIN, TEACHER |
+| | `POST` | `/users/students/import` | ADMIN, TEACHER |
 | | `POST` | `/users/teachers` | ADMIN |
 | | `PUT` | `/users/{id}` | ADMIN (chỉ sửa được user có role TEACHER, partial update) |
 | | `PUT` | `/users/me` | ADMIN, TEACHER |

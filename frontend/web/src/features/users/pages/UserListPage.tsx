@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Pencil, Trash2, UserPlus } from 'lucide-react';
+import { FileSpreadsheet, Pencil, Trash2, UserPlus } from 'lucide-react';
 import { Button } from '@/lib/ui/button';
 import { Input } from '@/lib/ui/input';
 import { Label } from '@/lib/ui/label';
@@ -39,6 +39,7 @@ import {
 } from '@/features/users/hooks/useUsers';
 import { RoleBadge } from '@/features/users/components/RoleBadge';
 import { CredentialsDialog } from '@/features/users/components/CredentialsDialog';
+import { StudentImportDialog } from '@/features/users/components/StudentImportDialog';
 import {
   createStudentSchema,
   createTeacherSchema,
@@ -70,6 +71,7 @@ export function UserListPage() {
   const debouncedKeyword = useDebounce(keyword);
 
   const [studentDialogOpen, setStudentDialogOpen] = useState(false);
+  const [studentImportDialogOpen, setStudentImportDialogOpen] = useState(false);
   const [teacherDialogOpen, setTeacherDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
@@ -159,6 +161,10 @@ export function UserListPage() {
               <UserPlus className="size-4" aria-hidden="true" />
               Thêm giáo viên
             </Button>
+            <Button variant="outline" onClick={() => setStudentImportDialogOpen(true)}>
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              Nhập nhiều học sinh
+            </Button>
             <Button onClick={() => setStudentDialogOpen(true)}>
               <UserPlus className="size-4" aria-hidden="true" />
               Thêm học sinh
@@ -225,6 +231,11 @@ export function UserListPage() {
           <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
         </>
       )}
+
+      <StudentImportDialog
+        open={studentImportDialogOpen}
+        onOpenChange={setStudentImportDialogOpen}
+      />
 
       <CreateStudentDialog
         open={studentDialogOpen}

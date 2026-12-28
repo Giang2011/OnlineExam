@@ -2,19 +2,23 @@ package com.gr1.exam.module.user.controller;
 
 import com.gr1.exam.core.exception.UnauthorizedException;
 import com.gr1.exam.module.user.dto.*;
+import com.gr1.exam.module.user.service.StudentImportService;
 import com.gr1.exam.module.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -28,8 +32,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserController {
 
+    /** Tên file kết quả chỉ dùng ký tự ASCII để an toàn trong header HTTP. */
+    private static final String IMPORT_RESULT_FILENAME = "tai-khoan-hoc-sinh.xlsx";
+
     private final UserService userService;
+    private final StudentImportService studentImportService;
     private final SecurityContextRepository securityContextRepository;
+
+    private static final String EXCEL_CONTENT_TYPE =
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     // ==================== Authentication ====================
 
@@ -85,6 +96,32 @@ public class UserController {
     public ResponseEntity<CreateStudentResponseDTO> createStudent(
             @Valid @RequestBody CreateStudentRequestDTO request) {
         return new ResponseEntity<>(userService.createStudent(request), HttpStatus.CREATED);
+    }
+
+    /** GET /api/v1/users/students/import-template — File Excel mẫu 2 cột cho giáo viên điền. */
+    @GetMapping("/users/students/import-template")
+    public ResponseEntity<byte[]> downloadStudentImportTemplate() {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"student-import-template.xlsx\"")
+                .contentType(MediaType.parseMediaType(EXCEL_CONTENT_TYPE))
+                .body(studentImportService.buildTemplate());
+    }
+
+    /**
+     * POST /api/v1/users/students/import — Tạo hàng loạt student từ Excel và trả về file
+     * chứa tài khoản/mật khẩu vừa sinh. Số lượng được đưa qua header để frontend hiển thị toast.
+     */
+    @PostMapping(value = "/users/students/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<byte[]> importStudents(@RequestPart("file") MultipartFile file) {
+        StudentImportResultDTO result = studentImportService.importStudents(file);
+        byte[] workbook = studentImportService.buildResultWorkbook(result);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + IMPORT_RESULT_FILENAME + "\"")
+                .header("X-Import-Created-Count", String.valueOf(result.getCreatedCount()))
+                .header("X-Import-Skipped-Count", String.valueOf(result.getSkippedCount()))
+                .header("X-Import-Filename", IMPORT_RESULT_FILENAME)
+                .contentType(MediaType.parseMediaType(EXCEL_CONTENT_TYPE))
+                .body(workbook);
     }
 
     /**

@@ -4,6 +4,7 @@ import com.gr1.exam.module.user.controller.UserController;
 import com.gr1.exam.module.user.dto.CreateStudentResponseDTO;
 import com.gr1.exam.module.user.dto.LoginResponseDTO;
 import com.gr1.exam.module.user.dto.UserResponseDTO;
+import com.gr1.exam.module.user.service.StudentImportService;
 import com.gr1.exam.module.user.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -29,6 +30,9 @@ class AuthIntegrationWebMvcTest {
 
     @MockBean
     private UserService userService;
+
+    @MockBean
+    private StudentImportService studentImportService;
 
     @MockBean
     private SecurityContextRepository securityContextRepository;

@@ -59,6 +59,10 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Giữ request khi đóng trang (dùng cho autosave kèm keepalive). */
   keepalive?: boolean;
+  /** Trả về Blob thay vì parse text/JSON (dùng cho file nhị phân kèm header phản hồi). */
+  responseType?: 'blob';
+  /** Đọc header phản hồi sau khi request thành công. */
+  onResponse?: (response: Response) => void;
 }
 
 function buildHeaders(method: string, body: unknown): Headers {
@@ -113,6 +117,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (response.status === 204) return undefined as T;
 
+  options.onResponse?.(response);
+
+  if (options.responseType === 'blob') return (await response.blob()) as T;
+
   const contentType = response.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {
     return (await response.json()) as T;
@@ -131,7 +139,7 @@ export const api = {
   delete: <T>(path: string, options?: RequestOptions) => apiRequest<T>(path, { ...options, method: 'DELETE' }),
 };
 
-/** Tải file nhị phân (PDF), trả về Blob. */
+  /** Tải file nhị phân (PDF, Excel), trả về Blob. */
 export async function apiDownload(path: string): Promise<Blob> {
   const headers = buildHeaders('GET', undefined);
   const response = await fetch(`${API_BASE_URL}${path}`, {

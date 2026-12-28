@@ -24,6 +24,24 @@ export function useCreateStudent() {
   });
 }
 
+export function useImportStudents() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) =>
+      usersApi.importStudents(file, (response) => ({
+        createdCount: Number(response.headers.get('X-Import-Created-Count') ?? 0),
+        skippedCount: Number(response.headers.get('X-Import-Skipped-Count') ?? 0),
+        filename: response.headers.get('X-Import-Filename') ?? 'tai-khoan-hoc-sinh.xlsx',
+      })),
+    onSuccess: ({ counts }) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      const skipped = counts.skippedCount > 0 ? ` Bỏ qua ${counts.skippedCount} dòng.` : '';
+      toast.success(`Đã tạo ${counts.createdCount} tài khoản học sinh.${skipped}`);
+    },
+    onError: (error) => showApiError(error, 'Không nhập được danh sách học sinh.'),
+  });
+}
+
 export function useCreateTeacher() {
   const queryClient = useQueryClient();
   return useMutation({
