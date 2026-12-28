@@ -79,7 +79,7 @@ export function UserListPage() {
     const rows = usersQuery.data ?? [];
     const term = debouncedKeyword.trim().toLowerCase();
     return rows.filter((user) => {
-      const matchesRole = roleFilter === 'ALL' || user.role === roleFilter;
+      const matchesRole = !isAdmin || roleFilter === 'ALL' || user.role === roleFilter;
       if (!matchesRole) return false;
       if (!term) return true;
       return (
@@ -88,7 +88,7 @@ export function UserListPage() {
         (user.studentId ?? '').toLowerCase().includes(term)
       );
     });
-  }, [usersQuery.data, debouncedKeyword, roleFilter]);
+  }, [usersQuery.data, debouncedKeyword, isAdmin, roleFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -180,23 +180,25 @@ export function UserListPage() {
             }}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="role-filter">Vai trò</Label>
-          <select
-            id="role-filter"
-            value={roleFilter}
-            onChange={(event) => {
-              setRoleFilter(event.target.value as RoleFilter);
-              setPage(0);
-            }}
-            className="h-9 rounded-md border border-input bg-paper-raised px-3 text-sm text-ink"
-          >
-            <option value="ALL">Tất cả</option>
-            <option value="ADMIN">Quản trị</option>
-            <option value="TEACHER">Giáo viên</option>
-            <option value="STUDENT">Học sinh</option>
-          </select>
-        </div>
+        {isAdmin ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="role-filter">Vai trò</Label>
+            <select
+              id="role-filter"
+              value={roleFilter}
+              onChange={(event) => {
+                setRoleFilter(event.target.value as RoleFilter);
+                setPage(0);
+              }}
+              className="h-9 rounded-md border border-input bg-paper-raised px-3 text-sm text-ink"
+            >
+              <option value="ALL">Tất cả</option>
+              <option value="ADMIN">Quản trị</option>
+              <option value="TEACHER">Giáo viên</option>
+              <option value="STUDENT">Học sinh</option>
+            </select>
+          </div>
+        ) : null}
       </div>
 
       {usersQuery.isPending ? (
