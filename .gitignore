@@ -36,3 +36,6 @@ frontend/web/coverage/
 # File Excel mẫu sinh tự động để test import câu hỏi (không commit)
 /sample-import-cau-hoi.xlsx
 /backend/cp.txt
+
+run-dev.cmd
+run-dev.ps1
